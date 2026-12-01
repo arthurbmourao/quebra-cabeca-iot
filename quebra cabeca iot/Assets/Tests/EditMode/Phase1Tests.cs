@@ -85,6 +85,7 @@ namespace IoTLab.Tests
             foreach (var r in renderers)
             {
                 Assert.IsNotNull(r.sharedMaterial, r.name);
+                if (r.GetComponent<TextMesh>() != null) continue; // text labels build their own mesh
                 Assert.IsNotNull(r.GetComponent<MeshFilter>().sharedMesh, r.name);
             }
         }

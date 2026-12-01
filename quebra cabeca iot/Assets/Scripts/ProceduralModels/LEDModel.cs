@@ -40,13 +40,15 @@ namespace IoTLab
     /// The anode (+) leg is longer than the cathode (-) leg, like on a real LED.
     /// The origin is the bottom of the flange, the dome points to +Y and the legs hang toward -Y.
     /// Set the color with <see cref="SetColor"/> before <see cref="Build"/>.
-    /// This model is the "off" look (opaque). The lit look is added in the simulation phase.
+    /// It is built in the "off" look (opaque). <see cref="LitMaterial"/> is the look when it is on, and
+    /// <see cref="LedController"/> switches between them.
     /// </summary>
     public class LEDModel : MonoBehaviour
     {
         private const float LegSpacing = 2.54f;
         private const float AnodeLegLength = 24f;
         private const float CathodeLegLength = 21f;
+        private const float LitIntensity = 2.5f;
 
         [SerializeField] private LedColor ledColor = LedColor.Red;
 
@@ -66,6 +68,15 @@ namespace IoTLab
 
         /// <summary>Renderer of the cylindrical body.</summary>
         public Renderer Body { get; private set; }
+
+        /// <summary>Dull plastic of the dome and body while the LED is off.</summary>
+        public Material OffMaterial { get; private set; }
+
+        /// <summary>Bright, glowing plastic of the dome and body while the LED is on.</summary>
+        public Material LitMaterial { get; private set; }
+
+        /// <summary>Height of the top of the dome above the origin, in meters.</summary>
+        public float DomeTop => M(8.5f);
 
         /// <summary>Changes the color. Only allowed before the model is built.</summary>
         public void SetColor(LedColor color)
@@ -103,6 +114,8 @@ namespace IoTLab
             Cathode = CreateAnchor("Cathode", V(-LegSpacing * 0.5f, -CathodeLegLength, 0));
             Body = body.GetComponent<Renderer>();
             Dome = dome.GetComponent<Renderer>();
+            OffMaterial = plastic;
+            LitMaterial = MaterialFactory.GetGlowing(baseColor, LitIntensity);
         }
 
         private Transform CreateAnchor(string anchorName, Vector3 localPosition)

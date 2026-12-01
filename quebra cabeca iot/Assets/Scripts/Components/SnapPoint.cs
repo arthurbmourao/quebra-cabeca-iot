@@ -24,6 +24,10 @@ namespace IoTLab
         private Transform guideRoot;
         private readonly List<Renderer> guideRenderers = new List<Renderer>();
         private GuideState guideState = GuideState.Hidden;
+        private bool helpHighlighted;
+
+        /// <summary>Color of the place the help system points at. It differs from the blue "available" guide.</summary>
+        public static readonly Color HelpColor = new Color(1f, 0.78f, 0.1f);
 
         public string Id { get; private set; }
         public ComponentType Accepts { get; private set; }
@@ -173,16 +177,38 @@ namespace IoTLab
             return this;
         }
 
+        /// <summary>True while the help system points at this place. It is independent of the guide shown during a carry.</summary>
+        public bool IsHelpHighlighted => helpHighlighted;
+
+        /// <summary>
+        /// Shows or hides the help highlight. The carry guide (<see cref="SetGuide"/>) has priority while it is visible,
+        /// and the help highlight comes back when the carry guide hides.
+        /// </summary>
+        public void SetHelpHighlight(bool on)
+        {
+            if (on == helpHighlighted) return;
+            helpHighlighted = on;
+            ApplyGuide();
+        }
+
         public void SetGuide(GuideState state)
         {
             if (state == guideState) return;
             guideState = state;
+            ApplyGuide();
+        }
+
+        private void ApplyGuide()
+        {
             if (guideRoot == null) return;
 
-            guideRoot.gameObject.SetActive(state != GuideState.Hidden);
-            if (state == GuideState.Hidden) return;
+            bool visible = guideState != GuideState.Hidden || helpHighlighted;
+            guideRoot.gameObject.SetActive(visible);
+            if (!visible) return;
 
-            Material material = MaterialFactory.GetGlowing(ColorOf(state), state == GuideState.Available ? 0.8f : 1.6f);
+            Material material = guideState != GuideState.Hidden
+                ? MaterialFactory.GetGlowing(ColorOf(guideState), guideState == GuideState.Available ? 0.8f : 1.6f)
+                : MaterialFactory.GetGlowing(HelpColor, 1.6f);
             foreach (var renderer in guideRenderers) renderer.sharedMaterial = material;
         }
 

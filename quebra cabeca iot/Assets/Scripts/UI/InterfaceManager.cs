@@ -4,8 +4,8 @@ namespace IoTLab
 {
     /// <summary>
     /// The on-screen interface: the control hints, the messages sent by the lab, the live assembly progress, the
-    /// "Validar montagem" button and the panel that lists what is wrong. More buttons (help, simulation, restart)
-    /// are added in later phases.
+    /// "Validar montagem" button, the panel that lists what is wrong, the "Ajuda" button with its step-by-step
+    /// panel, and the button that runs or stops the traffic light simulation. The restart button is added in a later phase.
     /// It draws with Unity's immediate-mode GUI, which needs no assets and works in WebGL, and its sizes follow the
     /// screen height so it stays readable at any window size.
     /// </summary>
@@ -18,6 +18,12 @@ namespace IoTLab
 
         private LabContext context;
         private ProgressManager progress;
+        private TrafficLightController simulation;
+        private HelpManager help;
+        private HelpPanel helpPanel;
+        private HelpHighlighter helpHighlighter;
+        private bool helpToggleRequested;
+        private bool simulationToggleRequested;
         private string message;
         private MessageKind messageKind;
         private float messageTime = float.NegativeInfinity;
@@ -34,23 +40,56 @@ namespace IoTLab
         /// <summary>Live progress of the assembly, or null before the lab exists.</summary>
         public ProgressManager Progress => progress;
 
+        /// <summary>The step-by-step help, or null before the lab exists.</summary>
+        public HelpManager Help => help;
+
         private void Start()
         {
             if (spawner == null) spawner = FindAnyObjectByType<ComponentSpawner>();
             if (grabber == null) grabber = FindAnyObjectByType<ObjectGrabber>();
             if (spawner == null) return;
 
+            // Start of different objects runs in no fixed order, and this needs the simulation that Spawn creates.
+            // Spawn does nothing when it already ran.
+            spawner.Spawn();
             context = spawner.Context;
             context.MessageRaised += OnMessage;
             progress = new ProgressManager(context.Circuit);
+
+            // The help is created after the progress, so it always sees the progress already updated.
+            simulation = spawner.Simulation;
+            if (simulation != null) simulation.Stopped += OnSimulationStopped;
+            help = new HelpManager(context, progress, simulation);
+            helpPanel = new HelpPanel(help);
+            helpHighlighter = new GameObject("HelpHighlighter").AddComponent<HelpHighlighter>();
+            helpHighlighter.transform.SetParent(transform, false);
+            helpHighlighter.Bind(help);
 
             // Clicks on the interface must not also pick objects behind it.
             if (grabber != null) grabber.PointerBlocker = IsPointerOverUi;
         }
 
+        private void Update()
+        {
+            // Clicks made in OnGUI are applied here, outside the GUI pass.
+            if (helpToggleRequested)
+            {
+                helpToggleRequested = false;
+                help?.Toggle();
+            }
+            if (simulationToggleRequested)
+            {
+                simulationToggleRequested = false;
+                ToggleSimulation();
+            }
+            helpPanel?.ApplyRequests();
+        }
+
         private void OnDestroy()
         {
             if (context != null) context.MessageRaised -= OnMessage;
+            if (simulation != null) simulation.Stopped -= OnSimulationStopped;
+            help?.Dispose();
             progress?.Dispose();
             if (grabber != null && grabber.PointerBlocker == (System.Func<Vector2, bool>)IsPointerOverUi) grabber.PointerBlocker = null;
         }
@@ -75,8 +114,43 @@ namespace IoTLab
         public bool IsPointerOverUi(Vector2 screenPosition)
         {
             var guiPoint = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
-            if (ButtonRect().Contains(guiPoint)) return true;
+            if (ButtonRect().Contains(guiPoint) || HelpButtonRect().Contains(guiPoint) || RunButtonRect().Contains(guiPoint)) return true;
+            if (helpPanel != null && helpPanel.Contains(guiPoint)) return true;
             return HasPanel && PanelRect().Contains(guiPoint);
+        }
+
+        /// <summary>Opens the help, or closes it when it is open. Called by the "Ajuda" button.</summary>
+        public void ToggleHelp()
+        {
+            help?.Toggle();
+        }
+
+        /// <summary>
+        /// Starts the traffic light simulation, or stops it when it is running. Called by the simulation button.
+        /// While the circuit is not validated, it does not start and tells the user why.
+        /// </summary>
+        public void ToggleSimulation()
+        {
+            if (simulation == null) return;
+
+            if (simulation.IsRunning)
+            {
+                simulation.Stop();
+                return;
+            }
+
+            if (simulation.TryStart(out string reason))
+                ShowMessage("Simulação iniciada. O sinaleiro repete a sequência até você parar.", MessageKind.Success);
+            else
+                ShowMessage(reason, MessageKind.Warning);
+        }
+
+        private void OnSimulationStopped(StopReason reason)
+        {
+            if (reason == StopReason.AssemblyChanged)
+                ShowMessage("A montagem mudou, então a simulação foi interrompida. Valide de novo para executar.", MessageKind.Warning);
+            else
+                ShowMessage("Simulação parada.", MessageKind.Info);
         }
 
         private void OnMessage(string text, MessageKind kind)
@@ -95,6 +169,22 @@ namespace IoTLab
             float width = Mathf.Max(Screen.width * 0.16f, 150f);
             float height = Screen.height * 0.055f;
             return new Rect(Screen.width - width - Margin, Margin, width, height);
+        }
+
+        /// <summary>The help button sits to the left of the validate button, so it is always reachable.</summary>
+        private Rect HelpButtonRect()
+        {
+            Rect validate = ButtonRect();
+            float width = Mathf.Max(Screen.width * 0.08f, 80f);
+            return new Rect(validate.x - width - Margin * 0.5f, validate.y, width, validate.height);
+        }
+
+        /// <summary>The simulation button sits to the left of the help button.</summary>
+        private Rect RunButtonRect()
+        {
+            Rect helpButton = HelpButtonRect();
+            float width = Mathf.Max(Screen.width * 0.16f, 150f);
+            return new Rect(helpButton.x - width - Margin * 0.5f, helpButton.y, width, helpButton.height);
         }
 
         private bool HasPanel => context != null && context.Circuit.LastValidation != null;
@@ -119,7 +209,12 @@ namespace IoTLab
 
             DrawProgress();
             DrawValidateButton();
+            DrawHelpButton();
+            DrawSimulationButton();
+            DrawSimulationStatus();
             if (HasPanel) DrawPanel();
+            // Under the progress bar, on the left.
+            helpPanel?.Draw(Margin, Margin * 1.5f + height * 0.035f);
 
             float barHeight = height * 0.05f;
             DrawStrip(new Rect(0f, height - barHeight, width, barHeight), new Color(0f, 0f, 0f, 0.55f));
@@ -152,6 +247,41 @@ namespace IoTLab
         private void DrawValidateButton()
         {
             if (GUI.Button(ButtonRect(), "Validar montagem", buttonStyle)) ValidateAssembly();
+        }
+
+        private void DrawHelpButton()
+        {
+            // Applied in Update, not here, so the help panel never changes in the middle of a GUI pass.
+            if (GUI.Button(HelpButtonRect(), "Ajuda", buttonStyle)) helpToggleRequested = true;
+        }
+
+        private void DrawSimulationButton()
+        {
+            if (simulation == null) return;
+
+            // Dimmed while locked. It still answers a click, to explain what is missing.
+            bool locked = !simulation.IsRunning && !context.Circuit.CanRunSimulation;
+            Color previous = GUI.color;
+            if (locked) GUI.color = new Color(1f, 1f, 1f, 0.55f);
+            string label = simulation.IsRunning ? "Parar simulação" : "Executar simulação";
+            if (GUI.Button(RunButtonRect(), label, buttonStyle)) simulationToggleRequested = true;
+            GUI.color = previous;
+        }
+
+        /// <summary>While the simulation runs: which LED is lit and for how many more seconds.</summary>
+        private void DrawSimulationStatus()
+        {
+            if (simulation == null || !simulation.IsRunning) return;
+
+            float left = Margin * 2f + Screen.width * 0.2f;
+            float right = RunButtonRect().x - Margin;
+            if (right - left < 120f) return;
+
+            var area = new Rect(left, Margin, right - left, Screen.height * 0.035f);
+            DrawStrip(area, new Color(0f, 0f, 0f, 0.55f));
+            LedColor lit = simulation.CurrentLed.Value;
+            int seconds = Mathf.CeilToInt(simulation.PhaseRemaining);
+            GUI.Label(area, $"Simulação: LED {lit.ToPortuguese()} aceso ({seconds} s)", hintStyle);
         }
 
         private void DrawPanel()

@@ -10,6 +10,7 @@ namespace IoTLab
     /// jumper cables lying separated from each other.
     /// It also creates what makes them interactive: the snap points (bench areas, LED compartments, resistor positions),
     /// the connection points (ESP32 pins, resistor jacks, return post) and the shared <see cref="LabContext"/>.
+    /// It also creates the LED controllers and the <see cref="TrafficLightController"/> that runs the simulation.
     /// It does not handle input. That is done by <see cref="ObjectGrabber"/>.
     /// </summary>
     public class ComponentSpawner : MonoBehaviour
@@ -34,6 +35,7 @@ namespace IoTLab
 
         private LabContext context;
         private readonly List<LEDModel> leds = new List<LEDModel>();
+        private readonly List<LedController> ledControllers = new List<LedController>();
         private readonly List<ResistorModel> resistors = new List<ResistorModel>();
         private readonly List<CableModel> cables = new List<CableModel>();
         private readonly List<CableController> cableControllers = new List<CableController>();
@@ -46,6 +48,10 @@ namespace IoTLab
         public BreadboardModel Breadboard { get; private set; }
         public TrafficLightModel TrafficLight { get; private set; }
         public IReadOnlyList<LEDModel> Leds => leds;
+        public IReadOnlyList<LedController> LedControllers => ledControllers;
+
+        /// <summary>Runs the traffic light sequence. Null before <see cref="Spawn"/>.</summary>
+        public TrafficLightController Simulation { get; private set; }
         public IReadOnlyList<ResistorModel> Resistors => resistors;
         public IReadOnlyList<CableModel> Cables => cables;
         public IReadOnlyList<CableController> CableControllers => cableControllers;
@@ -88,6 +94,11 @@ namespace IoTLab
             CreateAreaSnapPoints(container, origin);
             CreateTrafficLightSnapPoints();
             CreateConnectionPoints();
+
+            var simulation = new GameObject("TrafficLightSimulation");
+            simulation.transform.SetParent(transform, false);
+            Simulation = simulation.AddComponent<TrafficLightController>();
+            Simulation.Initialize(Context.Circuit, ledControllers);
         }
 
         // ---------- Components ----------
@@ -135,6 +146,10 @@ namespace IoTLab
                 // Rolled 90 degrees so the LED lies on the bench, dome toward +Z and legs toward -Z.
                 PlaceOnSurface(led.gameObject, origin, -0.55f + i * 0.06f, -0.30f, Quaternion.Euler(90f, 0f, 0f));
                 leds.Add(led);
+
+                var controller = led.gameObject.AddComponent<LedController>();
+                controller.Initialize(led, led.GetComponent<ComponentBase>());
+                ledControllers.Add(controller);
             }
         }
 

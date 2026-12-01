@@ -46,6 +46,26 @@ namespace IoTLab
             }
         }
 
+        /// <summary>
+        /// Changes the normal look of one renderer (for example an LED dome that lights up) without losing it later:
+        /// the new material is what comes back when the state returns to Normal. While the object is tinted, the new
+        /// material is shown tinted too.
+        /// </summary>
+        public void SetBaseMaterial(Renderer renderer, Material material)
+        {
+            int index = renderers.IndexOf(renderer);
+            if (index < 0)
+            {
+                renderer.sharedMaterial = material;
+                return;
+            }
+
+            originals[index] = material;
+            renderer.sharedMaterial = State == VisualState.Normal
+                ? material
+                : MaterialFactory.GetTinted(material, TintOf(State), AmountOf(State), EmissionOf(State));
+        }
+
         public void Set(VisualState state)
         {
             if (state == State) return;

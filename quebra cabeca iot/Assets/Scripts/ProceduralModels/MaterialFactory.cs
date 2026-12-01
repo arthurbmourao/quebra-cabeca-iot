@@ -84,17 +84,36 @@ namespace IoTLab
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         }
 
+        /// <summary>
+        /// Path in a Resources folder of a material that uses the shader of the procedural materials. In a player,
+        /// the shader is only included in the build if some asset uses it, and the procedural materials are created in
+        /// code, so nothing else does. This material (and its emissive twin, which keeps the emission variant) fixes that.
+        /// The editor script ShaderAnchors creates both.
+        /// </summary>
+        public const string ShaderAnchorPath = "ShaderAnchors/ProceduralShaderAnchor";
+
         private static Shader ResolveShader()
         {
             if (shader != null) return shader;
 
-            var pipeline = GraphicsSettings.currentRenderPipeline;
-            if (pipeline != null && pipeline.defaultMaterial != null)
-                shader = pipeline.defaultMaterial.shader;
+            // First choice: the shader that the build is known to contain.
+            var anchor = Resources.Load<Material>(ShaderAnchorPath);
+            if (anchor != null) shader = anchor.shader;
+
+            if (shader == null)
+            {
+                var pipeline = GraphicsSettings.currentRenderPipeline;
+                if (pipeline != null && pipeline.defaultMaterial != null)
+                    shader = pipeline.defaultMaterial.shader;
+            }
 
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
-            if (shader == null) throw new InvalidOperationException("No usable shader found for procedural materials.");
+            if (shader == null)
+            {
+                throw new InvalidOperationException(
+                    "No usable shader found for procedural materials. Run the menu 'IoT Lab / Create Shader Anchors' and build again.");
+            }
             return shader;
         }
     }

@@ -98,6 +98,15 @@ namespace IoTLab
             return bounds;
         }
 
+        /// <summary>
+        /// Changes the normal look of a part of this component (an LED dome that lights up). The new look survives the
+        /// hover, carry and snap tints.
+        /// </summary>
+        public void SetBaseMaterial(Renderer renderer, Material material)
+        {
+            tinter.SetBaseMaterial(renderer, material);
+        }
+
         /// <summary>Moves and turns to the final pose at once. Used when no frames will run (tests, restart).</summary>
         public void FinishMotion()
         {

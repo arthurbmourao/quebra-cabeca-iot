@@ -4,7 +4,8 @@ using UnityEngine;
 namespace IoTLab
 {
     /// <summary>
-    /// Builds the virtual lab in code: room (floor and walls) and the workbench.
+    /// Builds the virtual lab in code: room (floor and walls) and the workbench. The furniture and the decoration of
+    /// the room come from <see cref="LabDecor"/>.
     /// Only geometry lives here. Lighting is handled by <see cref="LabLighting"/>
     /// and movement limits are consumed by <see cref="LabCameraController"/>.
     /// Dimensions are in meters. The floor top is at y = 0 and the bench is centered at x = 0, z = 0.
@@ -72,6 +73,7 @@ namespace IoTLab
 
             BuildRoom();
             BuildBench();
+            LabDecor.Build(root, RoomBounds, blockedVolumes);
             IsBuilt = true;
         }
 
