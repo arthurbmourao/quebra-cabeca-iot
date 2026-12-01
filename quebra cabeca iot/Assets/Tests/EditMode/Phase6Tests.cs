@@ -71,7 +71,7 @@ namespace IoTLab.Tests
                 CarryTo(led, CircuitNames.LedSlot(led.LedColor), led.LedColor == LedColor.Green ? greenLedTurn : 0f);
             for (int i = 0; i < 3; i++) CarryTo(spawner.Resistors[i], CircuitNames.ResistorSlot(Colors[i]));
 
-            var gpios = new[] { ("cable-yellow", LedColor.Red), ("cable-orange", LedColor.Yellow), ("cable-green", LedColor.Green) };
+            var gpios = new[] { ("cable-red", LedColor.Red), ("cable-yellow", LedColor.Yellow), ("cable-green", LedColor.Green) };
             foreach (var (cableId, color) in gpios)
             {
                 CableController cable = CableById(cableId);
@@ -285,7 +285,7 @@ namespace IoTLab.Tests
             AssembleAndValidate();
             simulation.TryStart(out _);
 
-            CablePlug plug = CableById("cable-orange").GetPlug(CableEnd.A);
+            CablePlug plug = CableById("cable-yellow").GetPlug(CableEnd.A);
             plug.BeginCarry(RayTo(spawner.Esp32.GetPin("GPIO26").position));
 
             Assert.IsFalse(simulation.IsRunning);

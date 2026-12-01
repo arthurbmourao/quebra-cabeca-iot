@@ -331,8 +331,8 @@ namespace IoTLab
             CircuitManager circuit = context.Circuit;
             var cableColors = new Dictionary<LedColor, JumperColor>
             {
-                { LedColor.Red, JumperColor.Yellow },
-                { LedColor.Yellow, JumperColor.Orange },
+                { LedColor.Red, JumperColor.Red },
+                { LedColor.Yellow, JumperColor.Yellow },
                 { LedColor.Green, JumperColor.Green }
             };
 

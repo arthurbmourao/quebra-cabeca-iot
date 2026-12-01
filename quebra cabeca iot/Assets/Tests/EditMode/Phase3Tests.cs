@@ -83,8 +83,8 @@ namespace IoTLab.Tests
         {
             Assert.AreEqual(8, context.SnapPoints.Count);   // 2 bench areas, 3 LED compartments, 3 resistor positions
             Assert.AreEqual(34, context.ConnectionPoints.Count); // 30 ESP32 pins, 3 jacks, 1 return post
-            Assert.AreEqual(6, spawner.CableControllers.Count);
-            Assert.AreEqual(12, labObject.GetComponentsInChildren<CablePlug>().Length);
+            Assert.AreEqual(5, spawner.CableControllers.Count);
+            Assert.AreEqual(10, labObject.GetComponentsInChildren<CablePlug>().Length); // two plugs per cable
             Assert.IsNotNull(context.Marker);
             Assert.IsFalse(context.Marker.IsVisible);
             Assert.AreEqual(9, context.Components.Count); // traffic light, ESP32, breadboard, 3 LEDs, 3 resistors
@@ -402,7 +402,7 @@ namespace IoTLab.Tests
         [Test]
         public void Plug_ConnectsToAnEsp32Pin_AndOccupiesIt()
         {
-            var cable = Cable(JumperColor.Yellow);
+            var cable = Cable(JumperColor.Red);
             DragPlug(cable.GetPlug(CableEnd.A), PinPosition("GPIO25"));
 
             Assert.IsTrue(cable.IsConnected(CableEnd.A));
@@ -415,13 +415,13 @@ namespace IoTLab.Tests
         [Test]
         public void Cable_WithBothEndsPlugged_IsRecordedAsAConnection()
         {
-            var cable = Cable(JumperColor.Yellow);
+            var cable = Cable(JumperColor.Red);
             DragPlug(cable.GetPlug(CableEnd.A), PinPosition("GPIO25"));
             DragPlug(cable.GetPlug(CableEnd.B), spawner.TrafficLight.GetResistorJack(LedColor.Red).position);
 
             Assert.IsTrue(cable.IsFullyConnected);
             ConnectionData connection = context.Circuit.Connections.Single();
-            Assert.AreEqual("cable-yellow", connection.CableId);
+            Assert.AreEqual("cable-red", connection.CableId);
             Assert.AreEqual("esp32:GPIO25", connection.NodeA);
             Assert.AreEqual("jack:Red", connection.NodeB);
             Assert.IsTrue(context.Circuit.AreNodesConnected("esp32:GPIO25", "jack:Red"));
@@ -445,11 +445,11 @@ namespace IoTLab.Tests
             Vector3 c8 = spawner.Breadboard.GetHoleWorldPosition('c', 8);
             Vector3 f8 = spawner.Breadboard.GetHoleWorldPosition('f', 8);
 
-            var first = Cable(JumperColor.Yellow);
+            var first = Cable(JumperColor.Red);
             DragPlug(first.GetPlug(CableEnd.A), PinPosition("GPIO25"));
             DragPlug(first.GetPlug(CableEnd.B), a8);
 
-            var second = Cable(JumperColor.Orange);
+            var second = Cable(JumperColor.Yellow);
             DragPlug(second.GetPlug(CableEnd.A), c8);
             DragPlug(second.GetPlug(CableEnd.B), spawner.TrafficLight.GetResistorJack(LedColor.Red).position);
 
@@ -478,9 +478,9 @@ namespace IoTLab.Tests
         [Test]
         public void Plug_CannotUseAPointThatIsAlreadyTaken()
         {
-            DragPlug(Cable(JumperColor.Yellow).GetPlug(CableEnd.A), PinPosition("GPIO25"));
+            DragPlug(Cable(JumperColor.Red).GetPlug(CableEnd.A), PinPosition("GPIO25"));
 
-            var second = Cable(JumperColor.Orange);
+            var second = Cable(JumperColor.Yellow);
             DragPlug(second.GetPlug(CableEnd.A), PinPosition("GPIO25"));
 
             Assert.IsFalse(second.IsConnected(CableEnd.A));
@@ -500,7 +500,7 @@ namespace IoTLab.Tests
         [Test]
         public void PullingAPlugOut_RemovesTheConnectionAndFreesThePoint()
         {
-            var cable = Cable(JumperColor.Yellow);
+            var cable = Cable(JumperColor.Red);
             DragPlug(cable.GetPlug(CableEnd.A), PinPosition("GPIO25"));
             DragPlug(cable.GetPlug(CableEnd.B), spawner.TrafficLight.GetResistorJack(LedColor.Red).position);
             Assert.IsNotEmpty(context.Circuit.Connections);
@@ -518,7 +518,7 @@ namespace IoTLab.Tests
         [Test]
         public void Plug_ShowsTheMarkerOverAPoint_AndHidesItElsewhere()
         {
-            var cable = Cable(JumperColor.Yellow);
+            var cable = Cable(JumperColor.Red);
             CablePlug plug = cable.GetPlug(CableEnd.A);
             plug.BeginCarry(RayTo(plug.transform.position));
 
@@ -576,7 +576,7 @@ namespace IoTLab.Tests
         [Test]
         public void Wire_ReachesBothPlugs_AfterConnecting()
         {
-            var cable = Cable(JumperColor.Yellow);
+            var cable = Cable(JumperColor.Red);
             DragPlug(cable.GetPlug(CableEnd.A), PinPosition("GPIO25"));
             DragPlug(cable.GetPlug(CableEnd.B), spawner.TrafficLight.GetResistorJack(LedColor.Red).position);
 

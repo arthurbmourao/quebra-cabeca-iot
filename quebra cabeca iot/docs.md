@@ -109,12 +109,13 @@ Características:
 - Possibilidade de conectar e desconectar.
 - Ajuste visual do comprimento conforme os pontos conectados.
 
-Cores sugeridas:
-- Vermelho: alimentação positiva.
-- Preto: GND.
-- Amarelo: sinal GPIO 25.
-- Laranja: sinal GPIO 26.
-- Verde: sinal GPIO 27.
+Cores (cada sinal usa a cor do LED que aciona, a mesma da legenda do pino no ESP32 e do terminal no sinaleiro):
+- Vermelho: sinal GPIO 25 (LED vermelho).
+- Amarelo: sinal GPIO 26 (LED amarelo).
+- Verde: sinal GPIO 27 (LED verde).
+- Preto: GND (dois cabos: ESP32 até a protoboard e protoboard até o retorno do sinaleiro).
+
+São 5 cabos no total. Não há cabo de alimentação positiva, porque o circuito só precisa dos três GPIOs e do GND.
 
 ## 3.6. Estrutura do sinaleiro
 

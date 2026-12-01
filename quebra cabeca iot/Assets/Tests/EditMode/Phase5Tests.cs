@@ -92,8 +92,8 @@ namespace IoTLab.Tests
 
         private void WireGpios()
         {
-            WireGpio("cable-yellow", LedColor.Red);
-            WireGpio("cable-orange", LedColor.Yellow);
+            WireGpio("cable-red", LedColor.Red);
+            WireGpio("cable-yellow", LedColor.Yellow);
             WireGpio("cable-green", LedColor.Green);
         }
 
@@ -393,14 +393,14 @@ namespace IoTLab.Tests
             Assert.AreEqual(4, help.Pending.Count);
             Assert.AreEqual(8, help.Targets.Count);
             StringAssert.Contains("GPIO 25", help.Pending[0]);
-            StringAssert.Contains("amarelo", help.Pending[0]);
+            StringAssert.Contains("vermelho", help.Pending[0]);
             StringAssert.Contains("GND", help.Pending[3]);
 
             Transform gpio25 = spawner.Esp32.GetPin(ESP32Model.PinGpio25);
             Transform redJack = spawner.TrafficLight.GetResistorJack(LedColor.Red);
             HelpTarget origin = help.Targets.Single(t => t.Anchor == gpio25);
             HelpTarget destination = help.Targets.Single(t => t.Anchor == redJack);
-            Assert.AreEqual(JumperColor.Yellow.ToColor(), origin.Color, "the beacon uses the suggested cable color");
+            Assert.AreEqual(JumperColor.Red.ToColor(), origin.Color, "the beacon uses the suggested cable color");
             Assert.AreEqual(origin.Color, destination.Color);
         }
 
@@ -410,13 +410,13 @@ namespace IoTLab.Tests
             help.Open();
             help.GoTo(HelpManager.IndexOf(AssemblyStep.Connections));
 
-            WireGpio("cable-orange", LedColor.Yellow);
+            WireGpio("cable-yellow", LedColor.Yellow);
 
             Assert.AreEqual(3, help.Pending.Count);
             Assert.AreEqual(6, help.Targets.Count);
             Assert.IsFalse(help.Pending.Any(p => p.Contains("GPIO 26")));
 
-            WireGpio("cable-yellow", LedColor.Red);
+            WireGpio("cable-red", LedColor.Red);
             WireGpio("cable-green", LedColor.Green);
             Assert.AreEqual(1, help.Pending.Count);
             Assert.AreEqual(2, help.Targets.Count, "only the GND route remains");

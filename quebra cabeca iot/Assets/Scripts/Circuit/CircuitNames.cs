@@ -56,7 +56,6 @@ namespace IoTLab
                 case "red": return "vermelho";
                 case "black": return "preto";
                 case "yellow": return "amarelo";
-                case "orange": return "laranja";
                 case "green": return "verde";
                 default: return name;
             }

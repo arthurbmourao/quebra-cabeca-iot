@@ -428,7 +428,7 @@ namespace IoTLab.Tests
             Assert.IsNotNull(spawner.TrafficLight);
             Assert.AreEqual(3, spawner.Leds.Count);
             Assert.AreEqual(3, spawner.Resistors.Count);
-            Assert.AreEqual(6, spawner.Cables.Count);
+            Assert.AreEqual(5, spawner.Cables.Count);
 
             var all = new List<GameObject> { spawner.Esp32.gameObject, spawner.Breadboard.gameObject, spawner.TrafficLight.gameObject };
             all.AddRange(spawner.Leds.Select(l => l.gameObject));
@@ -460,7 +460,7 @@ namespace IoTLab.Tests
 
             CollectionAssert.AreEqual(new[] { LedColor.Red, LedColor.Yellow, LedColor.Green }, spawner.Leds.Select(l => l.LedColor));
             CollectionAssert.AreEqual(
-                new[] { JumperColor.Red, JumperColor.Black, JumperColor.Black, JumperColor.Yellow, JumperColor.Orange, JumperColor.Green },
+                new[] { JumperColor.Red, JumperColor.Black, JumperColor.Black, JumperColor.Yellow, JumperColor.Green },
                 spawner.Cables.Select(c => c.JumperColor));
             Assert.IsTrue(spawner.Resistors.All(r => r.Ohms == 220));
 

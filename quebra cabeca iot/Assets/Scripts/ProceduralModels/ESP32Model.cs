@@ -174,9 +174,10 @@ namespace IoTLab
             string label;
             switch (pinName)
             {
-                case PinGpio25: markerColor = new Color(1f, 0.85f, 0.1f); label = "GPIO 25"; break;   // yellow jumper
-                case PinGpio26: markerColor = new Color(1f, 0.5f, 0.05f); label = "GPIO 26"; break;   // orange jumper
-                case PinGpio27: markerColor = new Color(0.1f, 0.8f, 0.2f); label = "GPIO 27"; break;  // green jumper
+                // Same colors as the jumper cables and as the traffic light jacks of the LEDs these pins drive.
+                case PinGpio25: markerColor = JumperColor.Red.ToColor(); label = "GPIO 25"; break;     // red LED, red jumper
+                case PinGpio26: markerColor = JumperColor.Yellow.ToColor(); label = "GPIO 26"; break;  // yellow LED, yellow jumper
+                case PinGpio27: markerColor = JumperColor.Green.ToColor(); label = "GPIO 27"; break;   // green LED, green jumper
                 case PinGnd: markerColor = new Color(0.5f, 0.5f, 0.55f); label = "GND"; break;        // black jumper
                 default: return;
             }

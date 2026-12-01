@@ -30,7 +30,7 @@ namespace IoTLab.Tests
             Assert.AreEqual(9, spawner.Context.Components.Count);
             Assert.AreEqual(8, spawner.Context.SnapPoints.Count);
             Assert.AreEqual(34, spawner.Context.ConnectionPoints.Count);
-            Assert.AreEqual(6, spawner.CableControllers.Count);
+            Assert.AreEqual(5, spawner.CableControllers.Count);
 
             Camera camera = Camera.main;
             Assert.IsNotNull(camera);

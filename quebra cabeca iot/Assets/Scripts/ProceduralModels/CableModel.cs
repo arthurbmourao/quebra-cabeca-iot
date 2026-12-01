@@ -3,14 +3,16 @@ using UnityEngine;
 
 namespace IoTLab
 {
-    /// <summary>Jumper colors suggested by the project document.</summary>
+    /// <summary>
+    /// Jumper colors. Each signal cable has the color of the LED it drives, which is also the color of its ESP32 pin
+    /// marker and of the traffic light jack, so the three always match.
+    /// </summary>
     public enum JumperColor
     {
-        Red,     // positive supply
+        Red,     // GPIO 25, red LED
         Black,   // GND
-        Yellow,  // GPIO 25
-        Orange,  // GPIO 26
-        Green    // GPIO 27
+        Yellow,  // GPIO 26, yellow LED
+        Green    // GPIO 27, green LED
     }
 
     public static class JumperColorExtensions
@@ -23,7 +25,6 @@ namespace IoTLab
                 case JumperColor.Red: return "vermelho";
                 case JumperColor.Black: return "preto";
                 case JumperColor.Yellow: return "amarelo";
-                case JumperColor.Orange: return "laranja";
                 default: return "verde";
             }
         }
@@ -35,7 +36,6 @@ namespace IoTLab
                 case JumperColor.Red: return new Color(0.85f, 0.08f, 0.08f);
                 case JumperColor.Black: return new Color(0.08f, 0.08f, 0.09f);
                 case JumperColor.Yellow: return new Color(0.98f, 0.85f, 0.1f);
-                case JumperColor.Orange: return new Color(1f, 0.5f, 0.05f);
                 default: return new Color(0.1f, 0.7f, 0.2f);
             }
         }

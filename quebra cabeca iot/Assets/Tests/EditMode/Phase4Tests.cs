@@ -623,7 +623,7 @@ namespace IoTLab.Tests
 
         private void WireGpios()
         {
-            var colors = new[] { ("cable-yellow", LedColor.Red), ("cable-orange", LedColor.Yellow), ("cable-green", LedColor.Green) };
+            var colors = new[] { ("cable-red", LedColor.Red), ("cable-yellow", LedColor.Yellow), ("cable-green", LedColor.Green) };
             foreach (var (cableId, color) in colors)
             {
                 CableController cable = CableById(cableId);
@@ -646,7 +646,7 @@ namespace IoTLab.Tests
         [Test]
         public void Spawner_HasTwoBlackCablesWithDistinctIds()
         {
-            Assert.AreEqual(6, spawner.CableControllers.Count);
+            Assert.AreEqual(5, spawner.CableControllers.Count);
             Assert.IsNotNull(CableById("cable-black"));
             Assert.IsNotNull(CableById("cable-black-2"));
             Assert.AreEqual(2, spawner.CableControllers.Count(c => c.JumperColor == JumperColor.Black));
@@ -714,13 +714,13 @@ namespace IoTLab.Tests
             WireGnd();
             Assert.IsTrue(context.Circuit.Validate().IsValid);
 
-            CableController cable = CableById("cable-orange");
+            CableController cable = CableById("cable-yellow");
             cable.GetPlug(CableEnd.A).BeginCarry(RayTo(spawner.Esp32.GetPin("GPIO26").position));
 
             Assert.IsFalse(context.Circuit.CanRunSimulation);
             ValidationResult result = context.Circuit.Validate();
             CollectionAssert.Contains(result.Issues.Select(i => i.Message).ToList(), "O GPIO 26 ainda não está conectado ao resistor do LED amarelo.");
-            Assert.AreEqual(IssueSeverity.Warning, result.Warnings.Single().Severity); // the orange cable has a loose end
+            Assert.AreEqual(IssueSeverity.Warning, result.Warnings.Single().Severity); // the yellow cable has a loose end
         }
 
         [Test]

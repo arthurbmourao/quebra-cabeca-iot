@@ -25,10 +25,12 @@ namespace IoTLab
 
         [SerializeField] private LabEnvironment environment;
 
-        // The GND path needs two black cables: ESP32 to the breadboard, and breadboard to the traffic light.
+        // One cable per signal, in the color of the LED it drives, so the ESP32 pin, the cable and the traffic light jack
+        // share one color: red = GPIO 25, yellow = GPIO 26, green = GPIO 27. The GND path needs two black cables:
+        // ESP32 to the breadboard, and breadboard to the traffic light. No spare cables are created.
         private static readonly JumperColor[] CableColors =
         {
-            JumperColor.Red, JumperColor.Black, JumperColor.Black, JumperColor.Yellow, JumperColor.Orange, JumperColor.Green
+            JumperColor.Red, JumperColor.Black, JumperColor.Black, JumperColor.Yellow, JumperColor.Green
         };
 
         private static readonly LedColor[] LedOrder = { LedColor.Red, LedColor.Yellow, LedColor.Green };
