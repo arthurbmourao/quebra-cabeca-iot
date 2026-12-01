@@ -465,6 +465,10 @@ namespace IoTLab.Tests
             Assert.IsEmpty(help.Targets);
 
             help.GoTo(6);
+            StringAssert.Contains("Falta enviar um programa ao ESP32", help.Status);
+
+            context.Esp.LoadExample();
+            Assert.IsTrue(context.Esp.TryUpload(out string message), message);
             StringAssert.Contains("pode ser executada", help.Status);
         }
 

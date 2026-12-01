@@ -37,11 +37,26 @@ namespace IoTLab
         /// <summary>The message on screen, or null when none is showing. Exposed for tests and for the help system.</summary>
         public string CurrentMessage => Time.unscaledTime - messageTime < MessageSeconds ? message : null;
 
+        /// <summary>The kind of the message on screen (success, warning, error or info).</summary>
+        public MessageKind CurrentMessageKind => messageKind;
+
         /// <summary>Live progress of the assembly, or null before the lab exists.</summary>
         public ProgressManager Progress => progress;
 
         /// <summary>The step-by-step help, or null before the lab exists.</summary>
         public HelpManager Help => help;
+
+        /// <summary>The traffic light simulation, or null before the lab exists.</summary>
+        public TrafficLightController Simulation => simulation;
+
+        /// <summary>What the lab shares (circuit, ESP32, messages), or null before the lab exists.</summary>
+        public LabContext Context => context;
+
+        /// <summary>
+        /// False hides the flat on-screen interface. The headset cannot show it, so in VR the world panels draw the same
+        /// controls and this object only keeps the state (messages, progress, help).
+        /// </summary>
+        public bool DrawGui { get; set; } = true;
 
         private void Start()
         {
@@ -113,6 +128,7 @@ namespace IoTLab
         /// <summary>True when the screen position (pixels, origin at the bottom left) is over a button or panel.</summary>
         public bool IsPointerOverUi(Vector2 screenPosition)
         {
+            if (!DrawGui) return false;
             var guiPoint = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
             if (ButtonRect().Contains(guiPoint) || HelpButtonRect().Contains(guiPoint) || RunButtonRect().Contains(guiPoint)) return true;
             if (helpPanel != null && helpPanel.Contains(guiPoint)) return true;
@@ -149,6 +165,8 @@ namespace IoTLab
         {
             if (reason == StopReason.AssemblyChanged)
                 ShowMessage("A montagem mudou, então a simulação foi interrompida. Valide de novo para executar.", MessageKind.Warning);
+            else if (reason == StopReason.ProgramChanged)
+                ShowMessage("O programa do ESP32 mudou, então a simulação foi interrompida. Execute de novo para ver o novo programa.", MessageKind.Info);
             else
                 ShowMessage("Simulação parada.", MessageKind.Info);
         }
@@ -203,6 +221,7 @@ namespace IoTLab
 
         private void OnGUI()
         {
+            if (!DrawGui) return;
             EnsureStyles();
             float width = Screen.width;
             float height = Screen.height;
@@ -260,7 +279,7 @@ namespace IoTLab
             if (simulation == null) return;
 
             // Dimmed while locked. It still answers a click, to explain what is missing.
-            bool locked = !simulation.IsRunning && !context.Circuit.CanRunSimulation;
+            bool locked = !simulation.IsRunning && !simulation.CanStart;
             Color previous = GUI.color;
             if (locked) GUI.color = new Color(1f, 1f, 1f, 0.55f);
             string label = simulation.IsRunning ? "Parar simulação" : "Executar simulação";
@@ -279,9 +298,7 @@ namespace IoTLab
 
             var area = new Rect(left, Margin, right - left, Screen.height * 0.035f);
             DrawStrip(area, new Color(0f, 0f, 0f, 0.55f));
-            LedColor lit = simulation.CurrentLed.Value;
-            int seconds = Mathf.CeilToInt(simulation.PhaseRemaining);
-            GUI.Label(area, $"Simulação: LED {lit.ToPortuguese()} aceso ({seconds} s)", hintStyle);
+            GUI.Label(area, "Simulação: " + simulation.DescribeCurrentStep(), hintStyle);
         }
 
         private void DrawPanel()

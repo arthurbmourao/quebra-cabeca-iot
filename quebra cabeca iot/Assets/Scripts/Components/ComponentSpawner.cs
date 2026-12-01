@@ -100,7 +100,7 @@ namespace IoTLab
             var simulation = new GameObject("TrafficLightSimulation");
             simulation.transform.SetParent(transform, false);
             Simulation = simulation.AddComponent<TrafficLightController>();
-            Simulation.Initialize(Context.Circuit, ledControllers);
+            Simulation.Initialize(Context.Circuit, ledControllers, Context.Esp);
         }
 
         // ---------- Components ----------

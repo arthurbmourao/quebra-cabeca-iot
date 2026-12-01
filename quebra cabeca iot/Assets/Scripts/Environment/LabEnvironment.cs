@@ -74,7 +74,21 @@ namespace IoTLab
             BuildRoom();
             BuildBench();
             LabDecor.Build(root, RoomBounds, blockedVolumes);
+            ComputerScreen = FindByName(root, "MonitorScreen");
             IsBuilt = true;
+        }
+
+        /// <summary>
+        /// The screen of the computer on the second desk. The ESP32 program panel floats in front of it. Its forward direction
+        /// points into the room.
+        /// </summary>
+        public Transform ComputerScreen { get; private set; }
+
+        private static Transform FindByName(Transform parent, string objectName)
+        {
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+                if (child.name == objectName) return child;
+            return null;
         }
 
         private void BuildRoom()

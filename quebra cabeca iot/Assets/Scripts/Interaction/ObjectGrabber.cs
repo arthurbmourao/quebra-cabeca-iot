@@ -26,6 +26,12 @@ namespace IoTLab
         /// </summary>
         public Func<Vector2, bool> PointerBlocker { get; set; }
 
+        /// <summary>
+        /// Like <see cref="PointerBlocker"/>, but it receives the pointing ray, so it also works for a VR controller. The world
+        /// panels use it: while the ray crosses a panel, nothing behind the panel is hovered or picked up.
+        /// </summary>
+        public Func<Ray, bool> RayBlocker { get; set; }
+
         /// <summary>What the pointer is over, or null.</summary>
         public IGrabbable Hovered => hovered;
 
@@ -41,15 +47,58 @@ namespace IoTLab
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
+        /// <summary>
+        /// Replaces the pointer after Start, for example with the VR controller when a headset is detected.
+        /// Anything being carried is dropped first, so no object stays stuck to the old pointer.
+        /// </summary>
+        public void SetInput(IPointerInput pointer)
+        {
+            if (carried != null)
+            {
+                carried.EndCarry();
+                carried = null;
+            }
+            SetHovered(null);
+            input = pointer;
+        }
+
         private void Update()
         {
             if (input == null || viewCamera == null) return;
-            if (carried == null && PointerBlocker != null && PointerBlocker(input.ScreenPosition))
+
+            // A controller knows its own ray. The mouse only has a position on the screen, which the camera turns into a ray.
+            Ray ray;
+            if (input is IRayProvider provider)
+            {
+                if (!provider.TryGetRay(out ray))
+                {
+                    // The controller lost tracking: nothing is pointed at, and a carried object is let go.
+                    if (carried != null)
+                    {
+                        carried.EndCarry();
+                        carried = null;
+                    }
+                    SetHovered(null);
+                    return;
+                }
+            }
+            else
+            {
+                ray = viewCamera.ScreenPointToRay(input.ScreenPosition);
+            }
+
+            if (carried == null && IsBlocked(input, ray))
             {
                 SetHovered(null);
                 return;
             }
-            Tick(input, viewCamera.ScreenPointToRay(input.ScreenPosition));
+            Tick(input, ray);
+        }
+
+        private bool IsBlocked(IPointerInput pointer, Ray ray)
+        {
+            if (PointerBlocker != null && PointerBlocker(pointer.ScreenPosition)) return true;
+            return RayBlocker != null && RayBlocker(ray);
         }
 
         private void OnDisable()

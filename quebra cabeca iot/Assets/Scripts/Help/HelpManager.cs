@@ -23,6 +23,9 @@ namespace IoTLab
         /// <summary>The bench areas are large, so their beacon floats higher to be seen from afar.</summary>
         private const float AreaLift = 0.10f;
 
+        /// <summary>The computer screen is high and the program panel floats in front of it, so its beacon floats above both.</summary>
+        private const float ComputerLift = 0.65f;
+
         private static readonly LedColor[] LedOrder = { LedColor.Red, LedColor.Yellow, LedColor.Green };
 
         // Black glows too dark to be seen, so the GND cable is shown in light gray.
@@ -51,9 +54,10 @@ namespace IoTLab
             new HelpStep(HelpStepKind.Verify, "Verificar o circuito",
                 "Revise as conexões e clique em \"Validar montagem\".",
                 "Se houver erros, o painel de validação mostra o que está errado."),
-            new HelpStep(HelpStepKind.Run, "Executar o sinaleiro",
-                "Depois da validação, clique em \"Executar simulação\".",
-                "O sinaleiro repete a sequência: vermelho por 5 s, verde por 5 s e amarelo por 2 s.")
+            new HelpStep(HelpStepKind.Run, "Programar o ESP32 e executar o sinaleiro",
+                "A placa nova não tem programa. Vá ao computador da sala, escreva o programa (ou use \"Carregar exemplo\") e envie para o ESP32. " +
+                "Depois da validação e do envio, clique em \"Executar simulação\".",
+                "A tela do computador fica destacada. O sinaleiro segue o programa que você enviou. No exemplo: vermelho por 5 s, verde por 5 s e amarelo por 2 s.")
         };
 
         private const int MaxListedErrors = 4;
@@ -74,6 +78,7 @@ namespace IoTLab
             this.simulation = simulation;
             progress.Updated += Invalidate;
             context.Circuit.ValidationChanged += Invalidate;
+            context.Esp.ProgramChanged += Invalidate;
             if (simulation != null) simulation.PhaseChanged += Invalidate;
         }
 
@@ -202,9 +207,10 @@ namespace IoTLab
                 }
 
                 if (simulation != null && simulation.IsRunning) return "Simulação em execução. Observe a sequência do sinaleiro.";
-                return circuit.CanRunSimulation
-                    ? "Montagem validada. A simulação pode ser executada."
-                    : "A simulação só é liberada depois que a montagem for validada sem problemas.";
+                if (!circuit.CanRunSimulation) return "A simulação só é liberada depois que a montagem for validada sem problemas.";
+                return context.Esp.HasProgram
+                    ? "Montagem validada e ESP32 programado. A simulação pode ser executada."
+                    : "Montagem validada. Falta enviar um programa ao ESP32, no computador.";
             }
         }
 
@@ -220,6 +226,7 @@ namespace IoTLab
         {
             progress.Updated -= Invalidate;
             context.Circuit.ValidationChanged -= Invalidate;
+            context.Esp.ProgramChanged -= Invalidate;
             if (simulation != null) simulation.PhaseChanged -= Invalidate;
         }
 
@@ -234,6 +241,12 @@ namespace IoTLab
             if (step.Kind == HelpStepKind.Verify)
             {
                 ListValidationErrors();
+                return;
+            }
+            if (step.Kind == HelpStepKind.Run)
+            {
+                CollectProgram();
+                if (!IsOpen) targets.Clear();
                 return;
             }
             if (step.Kind != HelpStepKind.Assembly || CurrentDone)
@@ -262,6 +275,15 @@ namespace IoTLab
 
             // The help is only a guide while it is open. Closed, it highlights nothing.
             if (!IsOpen) targets.Clear();
+        }
+
+        /// <summary>Last step: while the board has no program, points at the computer where it is written.</summary>
+        private void CollectProgram()
+        {
+            if (context.Esp.HasProgram || (simulation != null && simulation.IsRunning)) return;
+            pending.Add("O ESP32 ainda não tem programa. Escreva o programa no computador e envie para a placa.");
+            if (context.ComputerScreen != null)
+                targets.Add(new HelpTarget(context.ComputerScreen, ComputerLift, SnapPoint.HelpColor, "computador"));
         }
 
         private void ListValidationErrors()

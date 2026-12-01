@@ -498,3 +498,23 @@ Durante o desenvolvimento, seguir obrigatoriamente estas orientações:
 12. Preservar a possibilidade de adicionar novos componentes IoT futuramente.
 
 **Critério de conclusão:** o projeto será considerado funcional quando o usuário conseguir montar o sinaleiro tridimensional, conectar corretamente seus componentes, receber orientação pelo sistema de ajuda, validar a montagem e executar a simulação dos LEDs no navegador.
+
+# 15. ATUALIZAÇÃO: META QUEST 3 E PROGRAMAÇÃO DO ESP32
+
+Esta seção registra decisões tomadas depois da especificação original. Onde ela diverge das seções anteriores, vale esta.
+
+## 15.1. Plataforma
+
+O laboratório passa a rodar também no **Meta Quest 3**, em realidade virtual, como app Android com OpenXR e os controles Touch. A versão para tela de computador (Editor e WebGL) continua funcionando com mouse e teclado. A seção 12, que previa só o navegador e dizia para avaliar o suporte a VR à parte, está superada para o Quest. O WebXR continua fora do escopo.
+
+- Gatilho direito: pegar, soltar e apertar botões dos painéis. `A` e `B`: girar a peça. Analógico esquerdo: andar. Analógico direito: virar a visão em passos. `Y`: trazer o painel de montagem para perto.
+- Na tela flutuante do VR ficam os controles da seção 10 (validar, ajuda, simulação, mensagens e progresso).
+- O APK é gerado no GitHub Actions (`.github/workflows/build-quest-apk.yml`), sem precisar do módulo Android do Unity na máquina de desenvolvimento.
+
+## 15.2. Cores dos cabos
+
+Substitui a lista da seção 3.5. Cada sinal usa a cor do LED que aciona, igual à do disco do pino no ESP32 e à do terminal no sinaleiro: vermelho (GPIO 25), amarelo (GPIO 26), verde (GPIO 27) e preto (GND, dois cabos). São 5 cabos, sem cabo de alimentação positiva.
+
+## 15.3. O ESP32 precisa ser programado
+
+Complementa as seções 6 e 9. A placa chega **sem programa**. No computador da sala, o usuário escreve um programa Arduino reduzido (`pinMode`, `digitalWrite` e `delay`, em `setup()` e `loop()`), verifica e envia para a placa, que precisa estar na bancada. A simulação só é liberada com a montagem validada e um programa na placa, e os LEDs seguem o programa enviado. O exemplo "Carregar exemplo" reproduz a sequência da seção 9 (vermelho 5 s, verde 5 s, amarelo 2 s). O programa é montado com botões, sem digitar texto, e o verificador explica os erros em português. Veja `GUIA_PROGRAMACAO_ESP32.md`.

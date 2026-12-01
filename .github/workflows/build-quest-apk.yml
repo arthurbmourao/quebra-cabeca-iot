@@ -1,0 +1,106 @@
+name: Build APK (Meta Quest 3)
+
+# Builds the Unity project into an Android .apk for the Meta Quest 3 and publishes it as a downloadable artifact of the run.
+#
+# One-time setup, in GitHub > Settings > Secrets and variables > Actions > New repository secret:
+#   Unity Personal (free):  UNITY_LICENSE  (the text of the .ulf license file), UNITY_EMAIL, UNITY_PASSWORD
+#   Unity Plus or Pro:      UNITY_SERIAL, UNITY_EMAIL, UNITY_PASSWORD
+# How to get the .ulf file: https://game.ci/docs/github/activation
+#
+# After a run finishes: Actions > the run > Artifacts > "iot-lab-quest3-apk". Unzip it and install the .apk on the headset
+# with "adb install -r iot-lab-quest3.apk" (the Quest must be in developer mode) or with SideQuest.
+
+on:
+  push:
+    branches: [feat/to-meta-quest, main]
+    paths-ignore:
+      - "**.md"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: quest-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_PATH: quebra cabeca iot
+
+jobs:
+  build-apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Secrets are not given to workflows that run on pull requests from forks, and the build cannot activate Unity without them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Check the Unity license secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ] && [ -z "$UNITY_SERIAL" ]; then
+            echo "::error title=Unity license missing::Create the repository secret UNITY_LICENSE (personal license) or UNITY_SERIAL (Plus/Pro). See the comment at the top of this workflow."
+            exit 1
+          fi
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error title=Unity account missing::Create the repository secrets UNITY_EMAIL and UNITY_PASSWORD."
+            exit 1
+          fi
+
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The Android build image is large. The runner needs the space.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # The Library folder holds the imported assets. Keeping it makes the next builds much faster.
+      - name: Restore the Unity Library cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT_PATH }}/Library
+          key: Library-Quest3-${{ hashFiles('quebra cabeca iot/Assets/**', 'quebra cabeca iot/Packages/**', 'quebra cabeca iot/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Quest3-
+
+      - name: Build the APK
+        uses: game-ci/unity-builder@v5.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: Android
+          # The editor 6000.6.8f1 only has images of version 4 (the default of the action is 3).
+          containerRegistryImageVersion: "4"
+          # IoTLab.Editor.QuestSetup.Build sets up Android, OpenXR and the Meta Quest feature, then builds the APK into
+          # "quebra cabeca iot/Build/Quest/iot-lab-quest3.apk".
+          buildMethod: IoTLab.Editor.QuestSetup.Build
+          androidExportType: androidPackage
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Check that the APK exists
+        run: |
+          apk="${PROJECT_PATH}/Build/Quest/iot-lab-quest3.apk"
+          ls -lh "$apk"
+          test -s "$apk"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: iot-lab-quest3-apk
+          path: quebra cabeca iot/Build/Quest/iot-lab-quest3.apk
+          if-no-files-found: error
+          retention-days: 30

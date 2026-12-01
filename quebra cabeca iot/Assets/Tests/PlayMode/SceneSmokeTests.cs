@@ -12,8 +12,16 @@ namespace IoTLab.Tests
     /// </summary>
     public class SceneSmokeTests
     {
+        [TearDown]
+        public void TearDown()
+        {
+            LabBootstrap.SimulatedVrEnabled = true;
+        }
+
         private IEnumerator LoadScene()
         {
+            // These tests check the plain screen mode (the flat interface). The Editor would otherwise turn on simulated VR.
+            LabBootstrap.SimulatedVrEnabled = false;
             SceneManager.LoadScene("SampleScene");
             yield return null;
             yield return null;

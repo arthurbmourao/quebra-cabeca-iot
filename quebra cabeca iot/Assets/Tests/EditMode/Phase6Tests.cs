@@ -92,6 +92,22 @@ namespace IoTLab.Tests
         {
             Assemble();
             Assert.IsTrue(context.Circuit.Validate().IsValid);
+            UploadExample();
+        }
+
+        /// <summary>Writes the example program at the lab computer and sends it to the board, which is on the bench by now.</summary>
+        private void UploadExample()
+        {
+            context.Esp.LoadExample();
+            Assert.IsTrue(context.Esp.TryUpload(out string message), message);
+        }
+
+        /// <summary>Sends a program made of the given lines, as the user would at the computer.</summary>
+        private void Upload(params (EspSection section, EspInstruction line)[] lines)
+        {
+            context.Esp.Draft.Clear();
+            foreach (var (section, line) in lines) context.Esp.Draft.Add(section, line);
+            Assert.IsTrue(context.Esp.TryUpload(out string message), message);
         }
 
         private LedController Led(LedColor color) => spawner.LedControllers.First(l => l.LedColor == color);
@@ -427,6 +443,11 @@ namespace IoTLab.Tests
                 Assemble();
                 ui.ValidateAssembly();
                 ui.ToggleSimulation();
+                Assert.IsFalse(simulation.IsRunning, "the board has no program yet");
+                StringAssert.Contains("computador", ui.CurrentMessage);
+
+                UploadExample();
+                ui.ToggleSimulation();
                 Assert.IsTrue(simulation.IsRunning);
                 StringAssert.Contains("Simulação iniciada", ui.CurrentMessage);
 
@@ -465,6 +486,149 @@ namespace IoTLab.Tests
             finally
             {
                 Object.DestroyImmediate(uiObject);
+            }
+        }
+
+        // ---------- The program of the ESP32 ----------
+
+        [Test]
+        public void TheSimulationDoesNotStartWhileTheBoardHasNoProgram()
+        {
+            Assemble();
+            Assert.IsTrue(context.Circuit.Validate().IsValid);
+
+            Assert.IsFalse(simulation.TryStart(out string reason));
+            StringAssert.Contains("ainda não tem programa", reason);
+            StringAssert.Contains("computador", reason);
+            Assert.IsFalse(simulation.CanStart);
+            Assert.IsEmpty(LitLeds());
+            Assert.IsNull(simulation.DescribeCurrentStep(), "nothing to describe while it is not running");
+        }
+
+        [Test]
+        public void TheLeds_FollowTheProgramThatWasSent()
+        {
+            Assemble();
+            Assert.IsTrue(context.Circuit.Validate().IsValid);
+            Upload(
+                (EspSection.Setup, EspInstruction.PinMode(25, true)),
+                (EspSection.Setup, EspInstruction.PinMode(26, true)),
+                (EspSection.Loop, EspInstruction.DigitalWrite(25, true)),
+                (EspSection.Loop, EspInstruction.DigitalWrite(26, true)),
+                (EspSection.Loop, EspInstruction.Delay(1000)),
+                (EspSection.Loop, EspInstruction.DigitalWrite(25, false)),
+                (EspSection.Loop, EspInstruction.DigitalWrite(26, false)),
+                (EspSection.Loop, EspInstruction.Delay(500)));
+
+            Assert.IsTrue(simulation.TryStart(out string reason), reason);
+            CollectionAssert.AreEqual(new[] { LedColor.Red, LedColor.Yellow }, LitLeds(), "two LEDs at once");
+            Assert.AreEqual("LEDs vermelho e amarelo acesos (1 s)", simulation.DescribeCurrentStep());
+
+            simulation.Tick(1.1f);
+            Assert.IsEmpty(LitLeds());
+            Assert.IsNull(simulation.CurrentLed);
+            Assert.AreEqual("Todos os LEDs apagados (1 s)", simulation.DescribeCurrentStep());
+
+            simulation.Tick(0.5f);
+            CollectionAssert.AreEqual(new[] { LedColor.Red, LedColor.Yellow }, LitLeds(), "the loop starts again");
+        }
+
+        [Test]
+        public void AProgramOnTheWrongPin_LightsNoLed()
+        {
+            AssembleAndValidate();
+            Upload(
+                (EspSection.Setup, EspInstruction.PinMode(4, true)),
+                (EspSection.Loop, EspInstruction.DigitalWrite(4, true)),
+                (EspSection.Loop, EspInstruction.Delay(1000)));
+
+            Assert.IsTrue(simulation.TryStart(out _));
+            simulation.Tick(3f);
+
+            Assert.IsEmpty(LitLeds(), "no cable is plugged in pin 4");
+            Assert.AreEqual("Todos os LEDs apagados (1 s)", simulation.DescribeCurrentStep());
+        }
+
+        [Test]
+        public void TheLinesOfTheSetup_PlayOnlyOnce()
+        {
+            AssembleAndValidate();
+            Upload(
+                (EspSection.Setup, EspInstruction.PinMode(25, true)),
+                (EspSection.Setup, EspInstruction.DigitalWrite(25, true)),
+                (EspSection.Setup, EspInstruction.Delay(2000)),
+                (EspSection.Loop, EspInstruction.DigitalWrite(25, false)),
+                (EspSection.Loop, EspInstruction.Delay(1000)),
+                (EspSection.Loop, EspInstruction.DigitalWrite(25, true)),
+                (EspSection.Loop, EspInstruction.Delay(1000)));
+
+            Assert.IsTrue(simulation.TryStart(out _));
+            Assert.AreEqual(0, simulation.PhaseIndex);
+            CollectionAssert.AreEqual(new[] { LedColor.Red }, LitLeds());
+
+            simulation.Tick(2.1f); // the 2 seconds of the setup are over
+            Assert.AreEqual(1, simulation.PhaseIndex);
+
+            for (int i = 0; i < 6; i++)
+            {
+                simulation.Tick(1.1f);
+                Assert.AreNotEqual(0, simulation.PhaseIndex, "the 2 seconds of the setup do not come back");
+            }
+        }
+
+        [Test]
+        public void SendingAnotherProgram_StopsTheSimulation_AndTheNewOneCanRun()
+        {
+            AssembleAndValidate();
+            var reasons = new List<StopReason>();
+            simulation.Stopped += reasons.Add;
+            simulation.TryStart(out _);
+            simulation.Tick(1f);
+            Assert.AreEqual(1, LitLeds().Length);
+
+            UploadExample();
+
+            CollectionAssert.AreEqual(new[] { StopReason.ProgramChanged }, reasons);
+            Assert.IsFalse(simulation.IsRunning);
+            Assert.IsEmpty(LitLeds());
+            Assert.IsTrue(simulation.TryStart(out _), "the validation still holds, only the program changed");
+        }
+
+        [Test]
+        public void ErasingTheBoard_StopsTheSimulation_AndItNeedsAProgramAgain()
+        {
+            AssembleAndValidate();
+            simulation.TryStart(out _);
+
+            context.Esp.EraseBoard();
+
+            Assert.IsFalse(simulation.IsRunning);
+            Assert.IsEmpty(LitLeds());
+            Assert.IsFalse(simulation.TryStart(out string reason));
+            StringAssert.Contains("ainda não tem programa", reason);
+        }
+
+        [Test]
+        public void TheLastHelpStep_PointsAtTheComputer_UntilTheBoardHasAProgram()
+        {
+            Assemble();
+            Assert.IsTrue(context.Circuit.Validate().IsValid);
+            context.ComputerScreen = labObject.transform;
+            using (var progress = new ProgressManager(context.Circuit))
+            using (var help = new HelpManager(context, progress, simulation))
+            {
+                help.Open();
+                help.GoTo(6);
+
+                CollectionAssert.Contains(help.Pending.ToList(), "O ESP32 ainda não tem programa. Escreva o programa no computador e envie para a placa.");
+                Assert.IsTrue(help.Targets.Any(t => t.Label == "computador" && t.Anchor == labObject.transform));
+                StringAssert.Contains("Falta enviar um programa", help.Status);
+
+                UploadExample();
+
+                Assert.IsEmpty(help.Pending);
+                Assert.IsEmpty(help.Targets);
+                StringAssert.Contains("ESP32 programado", help.Status);
             }
         }
     }

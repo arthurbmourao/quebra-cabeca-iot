@@ -30,6 +30,17 @@ namespace IoTLab
 
         public readonly CircuitManager Circuit = new CircuitManager();
 
+        /// <summary>The ESP32 as seen from the lab computer: the program being written and the one stored in the board.</summary>
+        public readonly EspDevice Esp;
+
+        /// <summary>The computer screen where the ESP32 is programmed. Null when the room has no computer (tests).</summary>
+        public Transform ComputerScreen;
+
+        public LabContext()
+        {
+            Esp = new EspDevice(Circuit);
+        }
+
         /// <summary>Y coordinate of the top of the work surface.</summary>
         public float SurfaceY;
 
