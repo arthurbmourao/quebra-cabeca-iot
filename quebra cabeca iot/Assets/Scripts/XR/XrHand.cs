@@ -18,6 +18,7 @@ namespace IoTLab
         private readonly InputAction gripRotation;
         private readonly InputAction isTracked;
         private readonly InputAction trigger;
+        private readonly InputAction grip;
         private readonly InputAction stick;
         private readonly InputAction primary;
         private readonly InputAction secondary;
@@ -34,6 +35,8 @@ namespace IoTLab
             gripRotation = Action("GripRotation", InputActionType.Value, $"<XRController>{hand}/deviceRotation");
             isTracked = Action("IsTracked", InputActionType.Button, $"<XRController>{hand}/isTracked");
             trigger = Action("Trigger", InputActionType.Button, $"<XRController>{hand}/{{TriggerButton}}");
+            // The button under the middle finger, on the side of the handle.
+            grip = Action("Grip", InputActionType.Button, $"<XRController>{hand}/{{GripButton}}");
             stick = Action("Stick", InputActionType.Value, $"<XRController>{hand}/{{Primary2DAxis}}");
             // A on the right controller, X on the left one.
             primary = Action("Primary", InputActionType.Button, $"<XRController>{hand}/{{PrimaryButton}}");
@@ -99,6 +102,9 @@ namespace IoTLab
 
         public bool TriggerReleasedThisFrame => trigger.WasReleasedThisFrame();
 
+        /// <summary>The side button of the handle, pressed with the middle finger.</summary>
+        public bool GripHeld => grip.IsPressed();
+
         /// <summary>The thumbstick, each axis from -1 to 1.</summary>
         public Vector2 Stick => stick.ReadValue<Vector2>();
 
@@ -118,6 +124,7 @@ namespace IoTLab
             gripRotation.Dispose();
             isTracked.Dispose();
             trigger.Dispose();
+            grip.Dispose();
             stick.Dispose();
             primary.Dispose();
             secondary.Dispose();

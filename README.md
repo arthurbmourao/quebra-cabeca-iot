@@ -45,6 +45,8 @@ O exemplo do computador reproduz a sequência da especificação: vermelho por 5
 | **Analógico direito, para os lados** | Vira a visão | Giro em passos de 30°. Empurre de novo para virar mais. |
 | **`Y`** (controle esquerdo) | Traz o painel de montagem | Põe o painel na sua frente, um pouco abaixo dos olhos. Se ele estava escondido, também o mostra. |
 | **`X`** (controle esquerdo) | Esconde ou mostra o painel de montagem | Um painel escondido não bloqueia a visão nem o raio. |
+| **Botão lateral direito** (aperto, com o dedo do meio) | Pega o painel de montagem e o move | Aponte o raio para o painel, **segure** o botão lateral e mova o controle: o painel acompanha o raio e fica sempre de frente para você. Solte e ele fica onde está. Com o botão apertado, o analógico direito para a frente afasta o painel e para trás aproxima. |
+| **Gatilho direito** em uma parte do painel que não é botão | Também move o painel | Funciona como o botão lateral. Em cima de um botão, o gatilho continua apertando o botão. |
 
 Não têm função: o gatilho esquerdo, os botões de aperto (grip), os cliques dos analógicos e o botão Menu. O botão Meta (o do sistema) continua abrindo o menu do Quest.
 
@@ -62,7 +64,7 @@ O teleporte é o padrão porque é o jeito de se mover que a Meta recomenda: nã
 
 #### Botões do painel de montagem
 
-O painel flutua ao lado da bancada. Aponte com o raio e aperte o gatilho direito.
+O painel flutua ao lado da bancada. Aponte com o raio e aperte o gatilho direito. Para mudar o painel de lugar, aponte para ele e segure o botão lateral do controle direito.
 
 | Botão | O que faz |
 |---|---|
@@ -112,6 +114,7 @@ No Play, o laboratório liga o VR simulado depois de 1,5 s sem encontrar um head
 | Botão direito do mouse, com o mouse | Olha ao redor |
 | `Y` | Traz o painel de montagem para perto |
 | `H` | Esconde ou mostra o painel de montagem |
+| Botão do meio do mouse sobre o painel | Pega o painel de montagem e o move (o botão esquerdo também, fora dos botões) |
 | **Bancada** e **Computador** (no painel) | Levam a câmera até lá |
 | `F2` | Volta para a tela comum e liga o VR simulado de novo |
 

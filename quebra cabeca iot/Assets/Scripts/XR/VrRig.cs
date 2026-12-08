@@ -56,6 +56,8 @@ namespace IoTLab
         private void Build(Camera camera)
         {
             Head = camera;
+            // The controllers are held close to the body. The default near plane of 0.3 m would cut them off.
+            camera.nearClipPlane = Mathf.Min(camera.nearClipPlane, 0.05f);
 
             // The origin stands on the floor, under where the camera was and facing the same way.
             Vector3 cameraPosition = camera.transform.position;
@@ -76,8 +78,8 @@ namespace IoTLab
 
             Left = new XrHand(false);
             Right = new XrHand(true);
-            leftVisual = CreateControllerModel(transform, "LeftController", left: true, gripFrame: true);
-            rightVisual = CreateControllerModel(transform, "RightController", left: false, gripFrame: true);
+            leftVisual = CreateControllerModel(transform, "LeftController", left: true);
+            rightVisual = CreateControllerModel(transform, "RightController", left: false);
             BuildRay();
 
             UseFloorOrigin();
@@ -125,9 +127,13 @@ namespace IoTLab
             PlaceHand(Right, rightVisual);
         }
 
+        /// <summary>
+        /// The model follows the aim pose, the same pose the ray starts from, so the ray always comes out of the front of the controller
+        /// that is drawn. The grip pose is only a fallback inside <see cref="XrHand.TryGetAimPose"/>.
+        /// </summary>
         private static void PlaceHand(XrHand hand, Transform visual)
         {
-            bool tracked = hand.TryGetGripPose(out Vector3 position, out Quaternion rotation);
+            bool tracked = hand.TryGetAimPose(out Vector3 position, out Quaternion rotation);
             if (visual.gameObject.activeSelf != tracked) visual.gameObject.SetActive(tracked);
             if (!tracked) return;
             visual.localPosition = position;
@@ -184,6 +190,20 @@ namespace IoTLab
             SubsystemManager.GetSubsystems(subsystems);
             foreach (XRInputSubsystem subsystem in subsystems)
                 subsystem.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+        }
+
+        /// <summary>A line about the state of the hands, for the device log: tracking, poses and where the models are.</summary>
+        public string Describe()
+        {
+            string Hand(string name, XrHand hand, Transform visual)
+            {
+                bool aim = hand.TryGetAimPose(out Vector3 aimPosition, out _);
+                bool grip = hand.TryGetGripPose(out _, out _);
+                int renderers = visual != null ? visual.GetComponentsInChildren<Renderer>(true).Length : -1;
+                string where = visual != null ? visual.position.ToString("F2") : "-";
+                return $"{name}: tracked={hand.IsTracked} aim={aim} grip={grip} modelActive={(visual != null && visual.gameObject.activeSelf)} renderers={renderers} at {where}";
+            }
+            return $"head {Head.transform.position:F2} tracking={HasTracking} | {Hand("L", Left, leftVisual)} | {Hand("R", Right, rightVisual)}";
         }
 
         // ---------- Controllers ----------

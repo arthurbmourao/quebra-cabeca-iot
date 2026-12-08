@@ -533,6 +533,125 @@ namespace IoTLab.Tests
             Assert.IsTrue(hud.IsVisible, "asking for it to come close also brings it back");
         }
 
+        // ---------- Carrying the panel around ----------
+
+        private sealed class DragRig
+        {
+            public Camera Camera;
+            public VrHud Hud;
+            public PanelDragger Dragger;
+            public Ray Ray;
+            public bool Grip, Trigger;
+            public float Push;
+        }
+
+        private DragRig MakeDragRig()
+        {
+            SpawnLab();
+            var rig = new DragRig { Camera = MakeCamera() };
+            rig.Hud = VrHud.Create(MakeInterface(), rig.Camera.transform, null);
+            Track(rig.Hud.gameObject);
+            rig.Dragger = PanelDragger.Create(rig.Hud.gameObject, rig.Hud.Panel, rig.Camera.transform,
+                (out Ray ray) => { ray = rig.Ray; return true; }, () => rig.Grip, () => rig.Trigger, () => rig.Push);
+            return rig;
+        }
+
+        private static Vector3 PanelPoint(WorldPanel panel, float x, float y)
+            => panel.transform.TransformPoint(new Vector3(x - panel.Width * 0.5f, panel.Height * 0.5f - y, 0f));
+
+        private static Ray RayAt(Vector3 from, Vector3 target) => new Ray(from, (target - from).normalized);
+
+        [Test]
+        public void HoldingTheGrip_OnThePanel_CarriesItAlongTheRay_AndLeavesItWhereItIsLetGo()
+        {
+            DragRig d = MakeDragRig();
+            Vector3 eye = d.Camera.transform.position;
+            d.Ray = RayAt(eye, PanelPoint(d.Hud.Panel, 700f, 600f)); // a part of the panel that is not a button
+            Vector3 taken = PanelPoint(d.Hud.Panel, 700f, 600f);
+            float distance = Vector3.Distance(eye, taken);
+
+            d.Grip = true;
+            d.Dragger.Tick(0.016f);
+            Assert.IsTrue(d.Dragger.IsDragging);
+            d.Dragger.Tick(0.016f);
+            Assert.AreEqual(distance, Vector3.Distance(eye, PanelPoint(d.Hud.Panel, 700f, 600f)), 0.02f, "taking it does not make it jump");
+
+            // The user turns 50 degrees to the right: the panel goes with the ray, at the same distance, still facing him.
+            Vector3 flat = Vector3.ProjectOnPlane((taken - eye), Vector3.up).normalized;
+            Vector3 toward = Quaternion.Euler(0f, 50f, 0f) * flat;
+            d.Ray = new Ray(eye, toward);
+            d.Dragger.Tick(0.016f);
+            Vector3 held = PanelPoint(d.Hud.Panel, 700f, 600f);
+            Assert.Less(Vector3.Angle(Vector3.ProjectOnPlane(held - eye, Vector3.up), toward), 3f, "the taken point is on the ray");
+            Assert.AreEqual(distance, Vector3.Distance(eye, held), 0.05f);
+            Vector3 away = Vector3.ProjectOnPlane(d.Hud.Panel.transform.position - eye, Vector3.up);
+            Assert.Less(Vector3.Angle(d.Hud.transform.forward, away), 5f, "it keeps facing the user");
+
+            // Letting go leaves it there.
+            d.Grip = false;
+            d.Dragger.Tick(0.016f);
+            Vector3 left = d.Hud.transform.position;
+            d.Ray = new Ray(eye, Vector3.back);
+            d.Dragger.Tick(0.016f);
+            Assert.IsFalse(d.Dragger.IsDragging);
+            Assert.AreEqual(0f, Vector3.Distance(left, d.Hud.transform.position), 1e-4f);
+        }
+
+        [Test]
+        public void TheTrigger_TakesThePanelOffItsButtons_ButOnAButtonItStillClicks()
+        {
+            DragRig d = MakeDragRig();
+            Vector3 eye = d.Camera.transform.position;
+            PanelButton validate = d.Hud.Panel.Buttons.First(b => b.Text == "Validar montagem");
+            Vector2 onButton = validate.Area.center;
+
+            d.Ray = RayAt(eye, PanelPoint(d.Hud.Panel, onButton.x, onButton.y));
+            d.Trigger = true;
+            d.Dragger.Tick(0.016f);
+            Assert.IsFalse(d.Dragger.IsDragging, "on a button the trigger presses it, it does not carry the panel");
+
+            d.Trigger = false;
+            d.Dragger.Tick(0.016f);
+            d.Ray = RayAt(eye, PanelPoint(d.Hud.Panel, 700f, 600f));
+            d.Trigger = true;
+            d.Dragger.Tick(0.016f);
+            Assert.IsTrue(d.Dragger.IsDragging, "off the buttons the trigger carries it");
+        }
+
+        [Test]
+        public void ThePanelCannotBeTakenFromTheAir_NorWhenHidden_AndTheStickPushesItAway()
+        {
+            DragRig d = MakeDragRig();
+            Vector3 eye = d.Camera.transform.position;
+
+            d.Ray = new Ray(eye, Vector3.up);
+            d.Grip = true;
+            d.Dragger.Tick(0.016f);
+            Assert.IsFalse(d.Dragger.IsDragging, "pointing at nothing takes nothing");
+            d.Grip = false;
+            d.Dragger.Tick(0.016f);
+
+            d.Hud.SetVisible(false);
+            d.Ray = RayAt(eye, PanelPoint(d.Hud.Panel, 700f, 600f));
+            d.Grip = true;
+            d.Dragger.Tick(0.016f);
+            Assert.IsFalse(d.Dragger.IsDragging, "a hidden panel is not there to be taken");
+            d.Grip = false;
+            d.Dragger.Tick(0.016f);
+            d.Hud.SetVisible(true);
+
+            d.Ray = RayAt(eye, PanelPoint(d.Hud.Panel, 700f, 600f));
+            d.Grip = true;
+            d.Dragger.Tick(0.016f);
+            float before = Vector3.Distance(eye, d.Hud.transform.position);
+            d.Push = 1f;
+            for (int i = 0; i < 30; i++) d.Dragger.Tick(0.05f);
+            Assert.Greater(Vector3.Distance(eye, d.Hud.transform.position), before + 0.3f, "stick forward pushes it away");
+            d.Push = -1f;
+            for (int i = 0; i < 200; i++) d.Dragger.Tick(0.05f);
+            Assert.GreaterOrEqual(d.Hud.transform.position.y, PanelDragger.MinHeight - 1e-3f, "never under the floor");
+        }
+
         // ---------- The controller the user sees in his hand ----------
 
         [Test]

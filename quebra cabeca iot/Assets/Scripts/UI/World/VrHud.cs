@@ -138,7 +138,8 @@ namespace IoTLab
                    "• Analógico esquerdo para a frente: mirar. Solte para teleportar\n" +
                    "• Analógico direito: virar a visão em passos\n" +
                    "• Botão Y: trazer este painel para perto\n" +
-                   "• Botão X: esconder ou mostrar este painel\n\n" +
+                   "• Botão X: esconder ou mostrar este painel\n" +
+                   "• Botão lateral (aperto) apontando para o painel: segurar e mover. Analógico direito para a frente ou para trás: afastar ou aproximar\n\n" +
                    "<b>Botões do topo</b>\n\n" +
                    "• Bancada e Computador: vão direto para lá\n" +
                    "• Teleporte / Contínuo: troca o jeito de andar\n" +
@@ -156,6 +157,7 @@ namespace IoTLab
                    "• W A S D e Q E: andar. Botão direito + mouse: olhar\n" +
                    "• Y: trazer este painel para perto\n" +
                    "• H: esconder ou mostrar este painel\n" +
+                   "• Botão do meio do mouse sobre o painel: segurar e mover\n" +
                    "• Bancada e Computador (no topo): vão direto para lá\n" +
                    "• F2: voltar para a tela comum\n\n" +
                    "<b>Programar o ESP32</b>\n\n" +

@@ -110,6 +110,7 @@ namespace IoTLab
             if (Rig != null)
             {
                 PlaceAtBenchWhenTracked();
+                LogRigState();
                 return;
             }
 
@@ -126,6 +127,16 @@ namespace IoTLab
                 autoSimulate = false; // the user chose, so it is not turned on again by itself
                 SetSimulatedVr(!IsSimulatedVr);
             }
+        }
+
+        private float nextRigLog;
+
+        /// <summary>Writes the state of the controllers to the log every few seconds. It goes to the device log file, see <see cref="DeviceLog"/>.</summary>
+        private void LogRigState()
+        {
+            if (Time.unscaledTime < nextRigLog) return;
+            nextRigLog = Time.unscaledTime + (Time.unscaledTime < 60f ? 3f : 30f);
+            Debug.Log("VR " + Rig.Describe());
         }
 
         // ---------- Where the user stands ----------
@@ -185,6 +196,14 @@ namespace IoTLab
 
         // ---------- Simulated VR ----------
 
+        private bool MouseRay(out Ray ray)
+        {
+            ray = default;
+            if (viewCamera == null || Mouse.current == null) return false;
+            ray = viewCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+            return true;
+        }
+
         /// <summary>Turns the Editor's simulated VR on or off. It does nothing while a real headset is in use.</summary>
         public void SetSimulatedVr(bool on)
         {
@@ -202,6 +221,10 @@ namespace IoTLab
                 };
                 Hud = VrHud.Create(ui, viewCamera.transform, () => Keyboard.current != null && Keyboard.current.yKey.wasPressedThisFrame, simulatedVr: true, nav: navigation,
                     togglePressed: () => Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame);
+                // Without controllers: the middle mouse button takes the panel anywhere, the left one takes it off the buttons.
+                PanelDragger.Create(Hud.gameObject, Hud.Panel, viewCamera.transform, MouseRay,
+                    () => Mouse.current != null && Mouse.current.middleButton.isPressed,
+                    () => Mouse.current != null && Mouse.current.leftButton.isPressed);
             }
             else
             {
@@ -257,6 +280,9 @@ namespace IoTLab
             };
             Hud = VrHud.Create(ui, Rig.Head.transform, () => Rig.Left.SecondaryPressedThisFrame, nav: navigation,
                 togglePressed: () => Rig.Left.PrimaryPressedThisFrame);
+            // The panel can be taken with the grip button (or the trigger, off the buttons) and carried anywhere. The right stick pushes it away or pulls it closer.
+            PanelDragger.Create(Hud.gameObject, Hud.Panel, Rig.Head.transform, controller.TryGetRay,
+                () => Rig.Right.GripHeld, () => Rig.Right.TriggerHeld, () => Rig.Right.Stick.y);
         }
 
         private void Disable<T>() where T : Behaviour
