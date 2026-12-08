@@ -69,7 +69,13 @@ O APK é gerado na nuvem pelo workflow [`build-quest-apk.yml`](.github/workflows
 | `UNITY_EMAIL` | O e-mail da conta Unity. |
 | `UNITY_PASSWORD` | A senha da conta Unity. |
 
-Com Unity Plus ou Pro, use `UNITY_SERIAL` no lugar de `UNITY_LICENSE`.
+Não existe `UNITY_SERIAL` para a licença Personal. O GameCI lê o serial de dentro do `.ulf` (da linha `<DeveloperData Value="...">`) e usa junto com o e-mail e a senha. O workflow confere isso antes de começar e avisa se o `UNITY_LICENSE` não tem essa linha.
+
+Se a ativação falhar mesmo com os três secrets:
+
+- **O `.ulf` precisa ser o arquivo completo**, de `<?xml` até `</root>`, de `C:\ProgramData\Unity\Unity_lic.ulf`. Em algumas versões do Unity Hub esse arquivo não é criado, e o GameCI documenta um caminho alternativo por ativação manual.
+- **E-mail e senha precisam ser de uma conta com login direto no Unity.** Contas que entram por Google ou com verificação em duas etapas não funcionam pela linha de comando. Crie uma senha própria da conta, em *id.unity.com*.
+- **Saia da conta no Unity Hub** depois de copiar o `.ulf`, para não ocupar a vaga da licença Personal.
 
 **Para gerar:** faça push na `feat/to-meta-quest` ou na `main`, ou rode o workflow à mão em *Actions > Build APK (Meta Quest 3) > Run workflow*. Quando terminar, abra a execução e baixe o artefato **`iot-lab-quest3-apk`**. Ele fica guardado por 30 dias.
 

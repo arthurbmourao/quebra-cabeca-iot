@@ -3,9 +3,11 @@ name: Build APK (Meta Quest 3)
 # Builds the Unity project into an Android .apk for the Meta Quest 3 and publishes it as a downloadable artifact of the run.
 #
 # One-time setup, in GitHub > Settings > Secrets and variables > Actions > New repository secret:
-#   Unity Personal (free):  UNITY_LICENSE  (the text of the .ulf license file), UNITY_EMAIL, UNITY_PASSWORD
-#   Unity Plus or Pro:      UNITY_SERIAL, UNITY_EMAIL, UNITY_PASSWORD
+#   UNITY_LICENSE   the whole text of the Unity Personal license file (Unity_lic.ulf)
+#   UNITY_EMAIL     the e-mail of the Unity account
+#   UNITY_PASSWORD  the password of the Unity account
 # How to get the .ulf file: https://game.ci/docs/github/activation
+# For a Personal license the builder reads the serial from inside the .ulf (the <DeveloperData> line), so there is no UNITY_SERIAL.
 #
 # After a run finishes: Actions > the run > Artifacts > "iot-lab-quest3-apk". Unzip it and install the .apk on the headset
 # with "adb install -r iot-lab-quest3.apk" (the Quest must be in developer mode) or with SideQuest.
@@ -38,22 +40,33 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
+      # Reads the secrets without ever printing them. It only says whether each one is there and has the right shape.
       - name: Check the Unity license secrets
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          if [ -z "$UNITY_LICENSE" ] && [ -z "$UNITY_SERIAL" ]; then
-            echo "::error title=Unity license missing::Create the repository secret UNITY_LICENSE (personal license) or UNITY_SERIAL (Plus/Pro). See the comment at the top of this workflow."
-            exit 1
+          fail=0
+          if [ -z "$UNITY_EMAIL" ]; then
+            echo "::error title=UNITY_EMAIL missing::Create the repository secret UNITY_EMAIL with the e-mail of the Unity account."
+            fail=1
           fi
-          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
-            echo "::error title=Unity account missing::Create the repository secrets UNITY_EMAIL and UNITY_PASSWORD."
-            exit 1
+          if [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error title=UNITY_PASSWORD missing::Create the repository secret UNITY_PASSWORD with the password of the Unity account."
+            fail=1
           fi
-
+          if [ -z "$UNITY_LICENSE" ]; then
+            echo "::error title=UNITY_LICENSE missing::Create the repository secret UNITY_LICENSE with the whole text of Unity_lic.ulf."
+            fail=1
+          elif ! printf '%s' "$UNITY_LICENSE" | grep -q '<DeveloperData Value="'; then
+            # The builder takes the serial of a Personal license from this line of the .ulf. Without it, it sends a wrong serial and
+            # the activation fails after five tries with a message that does not say why.
+            echo "::error title=UNITY_LICENSE is not a Personal .ulf::The secret has no <DeveloperData Value=...> line, so the serial cannot be read from it. Paste the whole content of Unity_lic.ulf (it starts with <?xml and ends with </root>). If your Unity Hub does not create that file, see the notes in README.md."
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then exit 1; fi
+          echo "The three Unity secrets are present and UNITY_LICENSE has the expected shape."
       - name: Check out the repository
         uses: actions/checkout@v4
 
@@ -76,7 +89,6 @@ jobs:
         uses: game-ci/unity-builder@v5.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
