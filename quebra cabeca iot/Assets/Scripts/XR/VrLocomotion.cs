@@ -3,10 +3,13 @@ using UnityEngine;
 namespace IoTLab
 {
     /// <summary>
-    /// Walking around the lab in VR. The left thumbstick moves the user in the direction the head faces, the right thumbstick turns
-    /// the view in fixed steps ("snap turn", which avoids the dizziness that smooth turning causes).
-    /// The user cannot leave the room or walk through the bench, with the same limits as the desktop camera: the head position is
-    /// kept inside <see cref="LabEnvironment.RoomBounds"/> and outside the blocked volumes, and the user slides along them.
+    /// Moving around the lab in VR, in two ways the user can choose between:
+    ///   - Teleport (the default, and what Meta recommends): <see cref="VrTeleport"/> aims with the left thumbstick and jumps there. It needs
+    ///     no room to walk and does not cause motion sickness.
+    ///   - Smooth: the left thumbstick moves the user in the direction the head faces.
+    /// In both, the right thumbstick turns the view in fixed steps ("snap turn"), which avoids the dizziness that smooth turning causes.
+    /// The user cannot leave the room or go through the bench, with the same limits as the desktop camera: the head position is
+    /// kept inside <see cref="LabEnvironment.RoomBounds"/> and outside the blocked volumes. Smooth movement slides along them.
     /// </summary>
     public sealed class VrLocomotion : MonoBehaviour
     {
@@ -16,8 +19,20 @@ namespace IoTLab
         public const float SnapCooldownSeconds = 0.3f;
         public const float BodyRadius = 0.25f;
 
+        public enum MoveMode
+        {
+            Teleport,
+            Smooth
+        }
+
         private VrRig rig;
         private LabEnvironment environment;
+
+        /// <summary>How the user moves. Teleport is the default because it is the most comfortable and needs no space.</summary>
+        public MoveMode Mode { get; set; } = MoveMode.Teleport;
+
+        /// <summary>Raised after the user jumped somewhere (a teleport or a station).</summary>
+        public event System.Action Teleported;
         private float nextSnapTime;
         private bool stickWasCentered = true;
 
@@ -30,7 +45,8 @@ namespace IoTLab
         private void Update()
         {
             if (rig == null) return;
-            Vector2 move = rig.Left.IsTracked ? rig.Left.Stick : Vector2.zero;
+            // In teleport mode the left thumbstick is used to aim (VrTeleport), so it must not also walk the user.
+            Vector2 move = Mode == MoveMode.Smooth && rig.Left.IsTracked ? rig.Left.Stick : Vector2.zero;
             float turn = rig.Right.IsTracked ? rig.Right.Stick.x : 0f;
             Tick(move, turn, Time.deltaTime, Time.unscaledTime);
         }
@@ -54,6 +70,28 @@ namespace IoTLab
 
             Vector3 delta = (forward * move.y + right * move.x) * (MoveSpeed * deltaTime);
             rig.transform.position += Resolve(rig.Head.transform.position, delta);
+        }
+
+        /// <summary>True when the user can stand at this floor point: inside the room, with room for the body, and not in the bench or furniture.</summary>
+        public bool IsStandable(Vector3 floorPoint)
+        {
+            if (environment == null) return true;
+            Bounds room = environment.RoomBounds;
+            if (floorPoint.x < room.min.x + BodyRadius || floorPoint.x > room.max.x - BodyRadius) return false;
+            if (floorPoint.z < room.min.z + BodyRadius || floorPoint.z > room.max.z - BodyRadius) return false;
+            return !IsBlocked(floorPoint);
+        }
+
+        /// <summary>
+        /// Jumps to a floor point, keeping the way the head looks or, when a yaw is given, turning to it. Does nothing and returns false
+        /// when the user cannot stand there.
+        /// </summary>
+        public bool TeleportTo(Vector3 floorPoint, float? headYawDegrees = null)
+        {
+            if (rig == null || !IsStandable(floorPoint)) return false;
+            rig.PlaceHead(floorPoint, headYawDegrees);
+            Teleported?.Invoke();
+            return true;
         }
 
         private void SnapTurn(float turn, float time)

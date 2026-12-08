@@ -15,6 +15,16 @@ namespace IoTLab
         private bool targetValid;
         private string lastMessage;
         private bool carried;
+        private readonly TargetStabilizer stabilizer = new TargetStabilizer();
+
+        /// <summary>
+        /// Hand steadiness for people whose hand shakes: how long, in seconds, the pointer has to stay nearest to another pin before the plug
+        /// moves its choice to it. Zero turns it off. It applies to every pin, jack and breadboard hole.
+        /// </summary>
+        public static float SwitchDelaySeconds = 0.25f;
+
+        /// <summary>The clock of the steadiness delay. Tests replace it to move time by hand.</summary>
+        public static System.Func<float> TimeSource = () => Time.unscaledTime;
 
         public CableEnd End { get; private set; }
 
@@ -50,6 +60,7 @@ namespace IoTLab
             target = default;
             targetValid = false;
             lastMessage = null;
+            stabilizer.Reset();
 
             // Pulling a plug out of a hole removes that connection.
             owner.SetCarried(End, owner.GetTipPosition(End));
@@ -62,7 +73,10 @@ namespace IoTLab
             LabContext context = owner.GetContext();
             Vector3 tip;
 
-            if (context.TryFindTarget(ray, out ConnectionTarget found))
+            // The nearest point jumps between neighbors when the hand shakes, so the choice only moves after a short delay.
+            stabilizer.SwitchDelay = SwitchDelaySeconds;
+            bool nearestFound = context.TryFindTarget(ray, out ConnectionTarget nearest);
+            if (stabilizer.Update(nearestFound, nearest, TimeSource(), out ConnectionTarget found))
             {
                 target = found;
                 targetValid = owner.CanConnect(End, found, out string reason);

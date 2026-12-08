@@ -27,6 +27,8 @@ namespace IoTLab
         private Transform head;
         private Func<bool> recenterRequested;
         private bool simulated;
+        private VrNavigation navigation;
+        private PanelButton movementButton, postureButton;
         private WorldPanel panel;
 
         private Image progressFill;
@@ -42,23 +44,32 @@ namespace IoTLab
         /// <param name="headTransform">The head (the camera). The panel is placed relative to where it looks.</param>
         /// <param name="recenterPressed">Asks to bring the panel back in front of the user. Called every frame.</param>
         /// <param name="simulatedVr">True in the Editor without a headset. Only the text of the controls changes.</param>
-        public static VrHud Create(InterfaceManager interfaceManager, Transform headTransform, Func<bool> recenterPressed, bool simulatedVr = false)
+        /// <param name="nav">Moving around: the jumps to the bench and the computer, the way of moving and the posture. Optional.</param>
+        public static VrHud Create(InterfaceManager interfaceManager, Transform headTransform, Func<bool> recenterPressed, bool simulatedVr = false, VrNavigation nav = null)
         {
             var go = new GameObject("VrHud");
             var hud = go.AddComponent<VrHud>();
-            hud.Build(interfaceManager, headTransform, recenterPressed, simulatedVr);
+            hud.Build(interfaceManager, headTransform, recenterPressed, simulatedVr, nav);
             return hud;
         }
 
-        private void Build(InterfaceManager interfaceManager, Transform headTransform, Func<bool> recenterPressed, bool simulatedVr)
+        /// <summary>Gives the panel its navigation after it was created. The panel needs the rig, and the rig needs the panel to jump to.</summary>
+        public void SetNavigation(VrNavigation nav)
+        {
+            navigation = nav;
+            BuildNavigationButtons();
+        }
+
+        private void Build(InterfaceManager interfaceManager, Transform headTransform, Func<bool> recenterPressed, bool simulatedVr, VrNavigation nav)
         {
             ui = interfaceManager;
             head = headTransform;
             recenterRequested = recenterPressed;
             simulated = simulatedVr;
+            navigation = nav;
 
             panel = WorldPanel.Create("Panel", transform, PanelWidth, PanelHeight, PanelColor);
-            panel.AddLabel(20f, 10f, 960f, 46f, "Painel de montagem", 32, Color.white);
+            panel.AddLabel(20f, 10f, 340f, 46f, "Painel de montagem", 30, Color.white);
 
             // Progress bar.
             panel.AddBox(LeftX, 64f, LeftWidth, 34f, new Color(0f, 0f, 0f, 0.55f));
@@ -84,7 +95,36 @@ namespace IoTLab
             nextButton = panel.AddButton(RightX + 245f, 638f, 225f, 64f, "Próxima >", () => ui.Help?.Next(), 26);
             hintsText = panel.AddLabel(RightX, 64f, RightWidth, 640f, simulated ? SimulatedControlsText() : ControlsText(), 24, Muted);
 
+            BuildNavigationButtons();
             Place(true);
+        }
+
+        // The four buttons on the title bar: two jumps, the way of moving and the posture.
+        private const float NavX = 372f, NavY = 8f, NavWidth = 150f, NavHeight = 46f, NavGap = 6f;
+        private bool navigationBuilt;
+
+        private void BuildNavigationButtons()
+        {
+            if (navigation == null || navigationBuilt) return;
+            navigationBuilt = true;
+            float x = NavX;
+            if (navigation.GoToBench != null)
+            {
+                panel.AddButton(x, NavY, NavWidth, NavHeight, "Bancada", () => navigation.GoToBench(), 22, ActionColor);
+                x += NavWidth + NavGap;
+            }
+            if (navigation.GoToComputer != null)
+            {
+                panel.AddButton(x, NavY, NavWidth, NavHeight, "Computador", () => navigation.GoToComputer(), 22, ActionColor);
+                x += NavWidth + NavGap;
+            }
+            if (navigation.ToggleMovement != null)
+            {
+                movementButton = panel.AddButton(x, NavY, NavWidth, NavHeight, navigation.MovementLabel?.Invoke() ?? "Mover", () => navigation.ToggleMovement(), 22);
+                x += NavWidth + NavGap;
+            }
+            if (navigation.TogglePosture != null)
+                postureButton = panel.AddButton(x, NavY, NavWidth, NavHeight, navigation.PostureLabel?.Invoke() ?? "Postura", () => navigation.TogglePosture(), 22);
         }
 
         private static string ControlsText()
@@ -92,9 +132,13 @@ namespace IoTLab
             return "<b>Controles</b>\n\n" +
                    "• Gatilho direito: pegar, soltar e apertar botões\n" +
                    "• A / B: girar a peça que está na mão\n" +
-                   "• Analógico esquerdo: andar\n" +
-                   "• Analógico direito: virar a visão\n" +
+                   "• Analógico esquerdo para a frente: mirar. Solte para teleportar\n" +
+                   "• Analógico direito: virar a visão em passos\n" +
                    "• Botão Y: trazer este painel para perto\n\n" +
+                   "<b>Botões do topo</b>\n\n" +
+                   "• Bancada e Computador: vão direto para lá\n" +
+                   "• Teleporte / Contínuo: troca o jeito de andar\n" +
+                   "• Em pé / Sentado: ajusta a altura\n\n" +
                    "<b>Programar o ESP32</b>\n\n" +
                    "Depois de montar e validar, vá até o computador da sala e escreva o programa da placa.";
         }
@@ -107,6 +151,7 @@ namespace IoTLab
                    "• R: girar a peça (Shift para o outro lado)\n" +
                    "• W A S D e Q E: andar. Botão direito + mouse: olhar\n" +
                    "• Y: trazer este painel para perto\n" +
+                   "• Bancada e Computador (no topo): vão direto para lá\n" +
                    "• F2: voltar para a tela comum\n\n" +
                    "<b>Programar o ESP32</b>\n\n" +
                    "Depois de montar e validar, vá até o computador da sala e escreva o programa da placa.";
@@ -143,6 +188,14 @@ namespace IoTLab
             UpdateMessage();
             UpdateValidation();
             UpdateHelp();
+            UpdateNavigation();
+        }
+
+        private void UpdateNavigation()
+        {
+            if (navigation == null) return;
+            if (movementButton != null && navigation.MovementLabel != null) movementButton.Text = navigation.MovementLabel();
+            if (postureButton != null && navigation.PostureLabel != null) postureButton.Text = navigation.PostureLabel();
         }
 
         private void UpdateProgress()

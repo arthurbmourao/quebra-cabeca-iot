@@ -219,15 +219,263 @@ namespace IoTLab.Tests
             Assert.AreEqual(before.z, rig.Head.transform.position.z, 1e-3f);
         }
 
+        // ---------- Teleport, stations and posture ----------
+
+        private VrTeleport MakeTeleport(out VrLocomotion locomotion)
+        {
+            locomotion = MakeLocomotion(true);
+            rig.Head.transform.localPosition = new Vector3(0f, 1.6f, 0f); // a standing user
+            var teleport = rig.gameObject.AddComponent<VrTeleport>();
+            teleport.Initialize(rig, locomotion);
+            return teleport;
+        }
+
+        // From 1.2 m above the floor, aiming 60 degrees down: the arc lands about 0.6 m ahead.
+        private static Ray ShortAim => new Ray(new Vector3(0f, 1.2f, -1.6f), new Vector3(0f, -0.866f, 0.5f).normalized);
+
+        // Aiming 25 degrees down lands about 1.8 m ahead, inside the bench.
+        private static Ray AimIntoTheBench => new Ray(new Vector3(0f, 1.2f, -1.6f), new Vector3(0f, -0.4226f, 0.9063f).normalized);
+
+        [Test]
+        public void TeleportIsTheDefaultWayOfMoving()
+        {
+            VrLocomotion locomotion = MakeLocomotion(true);
+            Assert.AreEqual(VrLocomotion.MoveMode.Teleport, locomotion.Mode);
+        }
+
+        [Test]
+        public void TheTeleportArc_LandsOnTheFloorWhereTheAimSays()
+        {
+            VrTeleport teleport = MakeTeleport(out _);
+
+            Assert.IsTrue(teleport.TryFindTarget(ShortAim, out Vector3 point));
+
+            Assert.AreEqual(0f, point.y, "it lands on the floor");
+            Assert.AreEqual(0f, point.x, 1e-3f);
+            Assert.AreEqual(-1.6f + 0.61f, point.z, 0.03f);
+        }
+
+        [Test]
+        public void TheTeleportArc_RefusesTheBenchAndTheWalls()
+        {
+            VrTeleport teleport = MakeTeleport(out _);
+
+            Assert.IsFalse(teleport.TryFindTarget(AimIntoTheBench, out Vector3 inBench));
+            Assert.IsTrue(Bench.Contains(new Vector3(inBench.x, 0.1f, inBench.z)), "the landing point is inside the bench, so it is refused");
+
+            // Close to the back wall, aiming backward lands outside the room.
+            Bounds room = environment.RoomBounds;
+            var toTheWall = new Ray(new Vector3(0f, 1.2f, room.min.z + 0.2f), new Vector3(0f, -0.5f, -0.866f).normalized);
+            Assert.IsFalse(teleport.TryFindTarget(toTheWall, out _));
+        }
+
+        [Test]
+        public void PushingTheStickAndLettingGo_TeleportsTheUserToTheMarker()
+        {
+            VrTeleport teleport = MakeTeleport(out _);
+
+            teleport.Tick(0.9f, ShortAim);
+            Assert.IsTrue(teleport.IsAiming);
+            Assert.IsTrue(teleport.TargetIsValid);
+            Vector3 target = teleport.Target;
+            Assert.AreEqual(-1.6f, rig.Head.transform.position.z, 1e-3f, "aiming does not move the user");
+
+            teleport.Tick(0.1f, ShortAim);
+
+            Assert.IsFalse(teleport.IsAiming);
+            Assert.AreEqual(target.x, rig.Head.transform.position.x, 1e-3f);
+            Assert.AreEqual(target.z, rig.Head.transform.position.z, 1e-3f);
+            Assert.AreEqual(1.6f, rig.Head.transform.position.y, 1e-3f, "the height of the head does not change");
+        }
+
+        [Test]
+        public void AnInvalidTarget_KeepsTheUserWhereHeIs()
+        {
+            VrTeleport teleport = MakeTeleport(out _);
+            Vector3 before = rig.Head.transform.position;
+
+            teleport.Tick(0.9f, AimIntoTheBench);
+            Assert.IsTrue(teleport.IsAiming);
+            Assert.IsFalse(teleport.TargetIsValid);
+            teleport.Tick(0.1f, AimIntoTheBench);
+
+            Assert.IsFalse(teleport.IsAiming);
+            Assert.AreEqual(before, rig.Head.transform.position);
+        }
+
+        [Test]
+        public void ALightPush_DoesNotStartAiming()
+        {
+            VrTeleport teleport = MakeTeleport(out _);
+            Vector3 before = rig.Head.transform.position;
+
+            teleport.Tick(0.5f, ShortAim);
+            teleport.Tick(0.1f, ShortAim);
+
+            Assert.IsFalse(teleport.IsAiming);
+            Assert.AreEqual(before, rig.Head.transform.position);
+        }
+
+        [Test]
+        public void AUserCanOnlyStandWhereThereIsRoom()
+        {
+            VrLocomotion locomotion = MakeLocomotion(false);
+            Bounds room = environment.RoomBounds;
+
+            Assert.IsTrue(locomotion.IsStandable(new Vector3(0f, 0f, Bench.min.z - 1f)), "in front of the bench");
+            Assert.IsFalse(locomotion.IsStandable(new Vector3(0f, 0f, Bench.center.z)), "in the bench");
+            Assert.IsFalse(locomotion.IsStandable(new Vector3(room.max.x + 1f, 0f, 0f)), "outside the room");
+            Assert.IsFalse(locomotion.IsStandable(new Vector3(room.max.x - 0.1f, 0f, 0f)), "too close to the wall for the body");
+        }
+
+        [Test]
+        public void TeleportingToAPlaceWithNoRoom_DoesNothing()
+        {
+            VrLocomotion locomotion = MakeLocomotion(true);
+            Vector3 before = rig.transform.position;
+            int jumps = 0;
+            locomotion.Teleported += () => jumps++;
+
+            Assert.IsFalse(locomotion.TeleportTo(new Vector3(0f, 0f, Bench.center.z)));
+            Assert.AreEqual(before, rig.transform.position);
+            Assert.AreEqual(0, jumps);
+
+            Assert.IsTrue(locomotion.TeleportTo(new Vector3(0f, 0f, Bench.min.z - 1f)));
+            Assert.AreEqual(1, jumps);
+        }
+
+        [Test]
+        public void TheUser_CanBePlacedWhereHeLooksAtAChosenDirection_KeepingHisSpotInTheRoom()
+        {
+            MakeLocomotion(true);
+            rig.Head.transform.localPosition = new Vector3(0.3f, 1.6f, 0.2f); // standing off center in his own room
+
+            rig.PlaceHead(new Vector3(1f, 0f, -2f), 90f);
+
+            Assert.AreEqual(1f, rig.Head.transform.position.x, 1e-3f);
+            Assert.AreEqual(-2f, rig.Head.transform.position.z, 1e-3f);
+            Assert.AreEqual(1.6f, rig.Head.transform.position.y, 1e-3f);
+            Assert.AreEqual(90f, rig.HeadYaw(), 1e-2f, "he now looks toward +X");
+        }
+
+        [Test]
+        public void TheSeatedUser_IsLiftedToEyeHeight_AndBackWhenHeStands()
+        {
+            MakeLocomotion(true);
+            rig.Head.transform.localPosition = new Vector3(0f, 1.15f, 0f); // eyes of a seated person
+
+            rig.SetSeated(true);
+            Assert.IsTrue(rig.Seated);
+            Assert.AreEqual(VrRig.SeatedEyeHeight, rig.Head.transform.position.y, 1e-3f);
+
+            rig.SetSeated(false);
+            Assert.IsFalse(rig.Seated);
+            Assert.AreEqual(0f, rig.transform.position.y, 1e-4f);
+        }
+
+        [Test]
+        public void TheBenchStation_IsInFrontOfTheBench_CloseEnoughToWorkAndFacingIt()
+        {
+            VrLocomotion locomotion = MakeLocomotion(false);
+
+            StationPose station = VrStations.Bench(environment);
+
+            Assert.IsTrue(locomotion.IsStandable(station.Position), "the user can stand there");
+            float gap = Bench.min.z - station.Position.z;
+            Assert.LessOrEqual(gap, 0.8f, "the bench is within reach");
+            Assert.Greater(gap, VrLocomotion.BodyRadius, "but not so close that the body is in the bench");
+            Assert.AreEqual(1f, Vector3.Dot(station.Forward, Vector3.forward), 1e-3f, "facing the bench");
+        }
+
+        [Test]
+        public void TheComputerStation_IsInFrontOfTheScreen_AndFacesIt()
+        {
+            VrLocomotion locomotion = MakeLocomotion(false);
+            Transform screen = environment.ComputerScreen;
+            Assert.IsNotNull(screen);
+
+            Assert.IsTrue(VrStations.TryComputer(screen, out StationPose station));
+
+            Assert.IsTrue(locomotion.IsStandable(station.Position), "the user can stand there");
+            Vector3 toScreen = screen.position - station.Position;
+            toScreen.y = 0f;
+            Assert.AreEqual(VrStations.ComputerDistance + 0.3f, toScreen.magnitude, 0.05f);
+            Assert.AreEqual(1f, Vector3.Dot(toScreen.normalized, station.Forward), 1e-3f, "facing the screen");
+            Assert.IsFalse(VrStations.TryComputer(null, out _), "a room without a computer has no station");
+        }
+
+        [Test]
+        public void TheBenchAndTheComputer_AreCloserThanTheDesktopStartWas()
+        {
+            // The start used to be 1.1 m from the bench. The headset user now starts much nearer.
+            StationPose station = VrStations.Bench(environment);
+            Vector3 desktopStart = environment.CameraStartPosition;
+
+            Assert.Greater(station.Position.z, desktopStart.z);
+            Assert.LessOrEqual(Bench.min.z - station.Position.z, 0.8f);
+        }
+
+        [Test]
+        public void ThePanel_ShowsOnlyTheNavigationButtonsItWasGiven_AndTheyWork()
+        {
+            SpawnLab();
+            Camera camera = MakeCamera();
+            InterfaceManager ui = MakeInterface();
+            int bench = 0, computer = 0, movement = 0, posture = 0;
+            string movementLabel = "Teleporte", postureLabel = "Em pé";
+            var navigation = new VrNavigation
+            {
+                GoToBench = () => bench++,
+                GoToComputer = () => computer++,
+                MovementLabel = () => movementLabel,
+                ToggleMovement = () => { movement++; movementLabel = "Contínuo"; },
+                PostureLabel = () => postureLabel,
+                TogglePosture = () => { posture++; postureLabel = "Sentado"; }
+            };
+            VrHud hud = VrHud.Create(ui, camera.transform, null, nav: navigation);
+            Track(hud.gameObject);
+
+            PanelButton Find(string text) => hud.Panel.Buttons.First(b => b.Text == text);
+            Find("Bancada").Click();
+            Find("Computador").Click();
+            Find("Teleporte").Click();
+            Find("Em pé").Click();
+            Assert.AreEqual((1, 1, 1, 1), (bench, computer, movement, posture));
+
+            Call(hud, "LateUpdate");
+            Assert.IsTrue(hud.Panel.Buttons.Any(b => b.Text == "Contínuo"), "the label follows the state");
+            Assert.IsTrue(hud.Panel.Buttons.Any(b => b.Text == "Sentado"));
+
+            // A panel without navigation has none of these buttons.
+            VrHud plain = VrHud.Create(ui, camera.transform, null);
+            Track(plain.gameObject);
+            Assert.IsFalse(plain.Panel.Buttons.Any(b => b.Text == "Bancada" || b.Text == "Computador"));
+        }
+
         // ---------- Simulated VR (the Editor, no headset) ----------
 
         private readonly System.Collections.Generic.List<GameObject> extras = new System.Collections.Generic.List<GameObject>();
+
+        // The open scene has a main camera of its own. Tests that need Camera.main to be their camera switch the others off.
+        private readonly System.Collections.Generic.List<Camera> hiddenCameras = new System.Collections.Generic.List<Camera>();
+
+        private void MakeThisTheOnlyMainCamera(Camera keep)
+        {
+            foreach (Camera other in Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (other == keep || !other.enabled || !other.CompareTag("MainCamera")) continue;
+                other.enabled = false;
+                hiddenCameras.Add(other);
+            }
+        }
 
         [TearDown]
         public void TearDownExtras()
         {
             foreach (GameObject extra in extras) if (extra != null) Object.DestroyImmediate(extra);
             extras.Clear();
+            foreach (Camera camera in hiddenCameras) if (camera != null) camera.enabled = true;
+            hiddenCameras.Clear();
         }
 
         private GameObject Track(GameObject go)
@@ -374,6 +622,7 @@ namespace IoTLab.Tests
         {
             SpawnLab();
             Camera camera = MakeCamera(mainCamera: true);
+            MakeThisTheOnlyMainCamera(camera);
             camera.gameObject.AddComponent<ObjectGrabber>();
             camera.gameObject.AddComponent<MousePointerInput>();
             InterfaceManager ui = MakeInterface();
@@ -392,6 +641,17 @@ namespace IoTLab.Tests
             Assert.IsNotNull(bootstrap.Hud);
             Assert.IsFalse(ui.DrawGui, "the VR panel replaces the flat interface");
             Assert.IsFalse(ui.IsPointerOverUi(new Vector2(10f, 10f)), "the hidden interface does not block clicks");
+
+            // The two jumps work without a headset: they move the screen camera.
+            PanelButton OnPanel(string text) => bootstrap.Hud.Panel.Buttons.First(b => b.Text == text);
+            OnPanel("Computador").Click();
+            Vector3 toScreen = environment.ComputerScreen.position - camera.transform.position;
+            toScreen.y = 0f;
+            Assert.AreEqual(VrStations.ComputerDistance + 0.3f, toScreen.magnitude, 0.05f);
+            OnPanel("Bancada").Click();
+            Assert.AreEqual(VrStations.Bench(environment).Position.z, camera.transform.position.z, 1e-3f);
+            Assert.AreEqual(1.55f, camera.transform.position.y, 1e-3f);
+            Assert.IsFalse(bootstrap.Hud.Panel.Buttons.Any(b => b.Text == "Teleporte"), "teleporting needs the controllers, so it is left out");
 
             bootstrap.SetSimulatedVr(false);
             Assert.IsFalse(bootstrap.IsSimulatedVr);

@@ -40,9 +40,14 @@ O exemplo do computador reproduz a sequência da especificação: vermelho por 5
 | Apontar | Raio do controle direito |
 | Pegar, soltar e apertar botões | Gatilho direito |
 | Girar a peça na mão | `A` e `B` (45° para cada lado) |
-| Andar | Analógico esquerdo |
+| Teleportar | Empurrar o analógico esquerdo para a frente para mirar (um arco e um anel verde mostram onde você vai parar) e soltar para ir |
+| Ir direto a um lugar | Botões **Bancada** e **Computador**, no topo do painel de montagem |
 | Virar a visão | Analógico direito (giro em passos de 30°) |
 | Trazer o painel de montagem para perto | Botão `Y` |
+
+O teleporte é o padrão porque é o jeito de se mover que a Meta recomenda: não precisa de espaço para andar e não causa enjoo. No topo do painel, o botão **Teleporte / Contínuo** troca para o movimento suave com o analógico esquerdo, e **Em pé / Sentado** ajusta a altura dos olhos para quem joga sentado. Você já começa na frente da bancada, ao alcance dela.
+
+**Mão firme, para quem tem tremor:** ao ligar um cabo, o pino escolhido fica segurado. O marcador só passa para o pino vizinho depois que o raio ficar uns 0,25 s em cima dele, então o tremor não troca o pino sem querer, e soltar o gatilho liga o cabo no pino em que você estava firme. Sair de cima do pino, ou escolher o primeiro, é imediato. O tempo é CablePlug.SwitchDelaySeconds (0 desliga).
 
 O painel de montagem (validar, ajuda, simulação, mensagens) fica flutuando ao lado da bancada. O computador de programação fica na mesa do fundo, na parede da direita.
 

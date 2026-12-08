@@ -32,6 +32,15 @@ namespace IoTLab
 
         public XrHand Right { get; private set; }
 
+        /// <summary>The eye height of a seated user, in meters above the floor. A seated user is lifted to it, so the bench is where it should be.</summary>
+        public const float SeatedEyeHeight = 1.45f;
+
+        /// <summary>True once the headset has given the position of the head. Before that the camera is where it was created.</summary>
+        public bool HasTracking { get; private set; }
+
+        /// <summary>True while the user is seated, which lifts the whole rig (see <see cref="SetSeated"/>).</summary>
+        public bool Seated { get; private set; }
+
         /// <summary>When set, the ray stops on the first world panel it points at.</summary>
         public WorldPanelPointer PanelPointer { get; set; }
 
@@ -105,7 +114,11 @@ namespace IoTLab
                 if (rotation.x != 0f || rotation.y != 0f || rotation.z != 0f || rotation.w != 0f)
                 {
                     Head.transform.localRotation = rotation;
-                    if (headPosition.controls.Count > 0) Head.transform.localPosition = headPosition.ReadValue<Vector3>();
+                    if (headPosition.controls.Count > 0)
+                    {
+                        Head.transform.localPosition = headPosition.ReadValue<Vector3>();
+                        HasTracking = true;
+                    }
                 }
             }
             PlaceHand(Left, leftVisual);
@@ -119,6 +132,47 @@ namespace IoTLab
             if (!tracked) return;
             visual.localPosition = position;
             visual.localRotation = rotation;
+        }
+
+        // ---------- Placing the user ----------
+
+        /// <summary>
+        /// Moves the rig so that the head is over <paramref name="floorPoint"/> (only the horizontal position counts) and, when a yaw is given,
+        /// looks that way. The head keeps its place inside the play area, so the user does not slide away from where he stands in the room.
+        /// This is what teleporting and the jumps to the stations do.
+        /// </summary>
+        public void PlaceHead(Vector3 floorPoint, float? headYawDegrees = null)
+        {
+            if (headYawDegrees.HasValue)
+            {
+                float delta = Mathf.DeltaAngle(HeadYaw(), headYawDegrees.Value);
+                transform.RotateAround(Head.transform.position, Vector3.up, delta);
+            }
+            Vector3 move = floorPoint - Head.transform.position;
+            move.y = 0f;
+            transform.position += move;
+        }
+
+        /// <summary>The direction the head looks, in degrees around the vertical axis.</summary>
+        public float HeadYaw()
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(Head.transform.forward, Vector3.up);
+            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(Head.transform.up, Vector3.up);
+            return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
+        /// Seated mode for users who cannot or do not want to stand: the rig is lifted so that the eyes are at <see cref="SeatedEyeHeight"/>.
+        /// The headset measures from the floor, so without this a seated user would see the bench at chest height.
+        /// </summary>
+        public void SetSeated(bool seated)
+        {
+            if (seated == Seated) return;
+            Seated = seated;
+            float lift = seated ? Mathf.Clamp(SeatedEyeHeight - Head.transform.localPosition.y, 0f, 0.8f) : 0f;
+            Vector3 position = transform.position;
+            position.y = lift;
+            transform.position = position;
         }
 
         // ---------- Tracking space ----------

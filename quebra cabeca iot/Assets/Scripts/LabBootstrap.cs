@@ -20,6 +20,9 @@ namespace IoTLab
         /// <summary>How long after the start a headset can still be detected. The XR system may need a moment to start.</summary>
         private const float HeadsetDetectionSeconds = 8f;
 
+        /// <summary>How long to wait for the headset to report where the head is before the user is placed at the bench anyway.</summary>
+        private const float TrackingWaitSeconds = 3f;
+
         /// <summary>How long to wait for a headset before the Editor switches to simulated VR.</summary>
         private const float SimulationDelaySeconds = 1.5f;
 
@@ -35,6 +38,8 @@ namespace IoTLab
         private ObjectGrabber grabber;
         private WorldPanelPointer panelPointer;
         private bool autoSimulate;
+        private bool startPlaced;
+        private float vrStartTime;
 
         /// <summary>The computer where the ESP32 is programmed. Null when the room has no computer.</summary>
         public EspComputerPanel Computer { get; private set; }
@@ -47,6 +52,12 @@ namespace IoTLab
 
         /// <summary>The controllers drawn without a headset. Null unless simulated VR is on.</summary>
         public SimulatedHands Hands { get; private set; }
+
+        /// <summary>Walking, jumping and turning of the headset user. Null while no headset is active.</summary>
+        public VrLocomotion Locomotion { get; private set; }
+
+        /// <summary>The point-and-teleport of the left controller. Null while no headset is active.</summary>
+        public VrTeleport Teleport { get; private set; }
 
         public bool IsVr => Rig != null;
 
@@ -96,7 +107,11 @@ namespace IoTLab
                 TryEnterVr();
             }
 
-            if (Rig != null) return;
+            if (Rig != null)
+            {
+                PlaceAtBenchWhenTracked();
+                return;
+            }
 
             if (autoSimulate && !IsSimulatedVr && Time.unscaledTime >= SimulationDelaySeconds)
             {
@@ -111,6 +126,47 @@ namespace IoTLab
                 autoSimulate = false; // the user chose, so it is not turned on again by itself
                 SetSimulatedVr(!IsSimulatedVr);
             }
+        }
+
+        // ---------- Where the user stands ----------
+
+        /// <summary>
+        /// The user starts at the bench, not where the desktop camera starts. The head position is only known once the headset is tracking, so
+        /// this waits for it (or for a short time), and then places the head over the bench station.
+        /// </summary>
+        private void PlaceAtBenchWhenTracked()
+        {
+            if (startPlaced || environment == null) return;
+            if (!Rig.HasTracking && Time.unscaledTime - vrStartTime < TrackingWaitSeconds) return;
+            startPlaced = true;
+            GoTo(VrStations.Bench(environment));
+        }
+
+        /// <summary>Jumps to a station: the headset user is teleported, and the VR panel follows to the side of the new view.</summary>
+        private void GoTo(StationPose pose)
+        {
+            if (Rig != null) Rig.PlaceHead(pose.Position, pose.Yaw);
+            else MoveCameraTo(pose);
+            if (Hud != null) Hud.Place(true);
+        }
+
+        private void GoToComputer()
+        {
+            if (VrStations.TryComputer(spawner.Context.ComputerScreen, out StationPose pose)) GoTo(pose);
+        }
+
+        /// <summary>Simulated VR: the same jump, done by moving the screen camera to eye height.</summary>
+        private void MoveCameraTo(StationPose pose)
+        {
+            const float eyeHeight = 1.55f;
+            Vector3 position = new Vector3(pose.Position.x, eyeHeight, pose.Position.z);
+            var controller = viewCamera.GetComponent<LabCameraController>();
+            if (controller != null)
+            {
+                controller.TeleportTo(position, pose.Yaw);
+                return;
+            }
+            viewCamera.transform.SetPositionAndRotation(position, Quaternion.Euler(12f, pose.Yaw, 0f));
         }
 
         // ---------- The computer ----------
@@ -139,7 +195,13 @@ namespace IoTLab
             {
                 ui.DrawGui = false; // the VR panels draw the same controls
                 Hands = SimulatedHands.Create(viewCamera);
-                Hud = VrHud.Create(ui, viewCamera.transform, () => Keyboard.current != null && Keyboard.current.yKey.wasPressedThisFrame, simulatedVr: true);
+                // Without a headset only the two jumps exist: teleporting and the posture need the controllers and the tracking.
+                var navigation = new VrNavigation
+                {
+                    GoToBench = () => GoTo(VrStations.Bench(environment)),
+                    GoToComputer = GoToComputer
+                };
+                Hud = VrHud.Create(ui, viewCamera.transform, () => Keyboard.current != null && Keyboard.current.yKey.wasPressedThisFrame, simulatedVr: true, nav: navigation);
             }
             else
             {
@@ -178,10 +240,22 @@ namespace IoTLab
             panelPointer.SetInput(controller);
             Rig.PanelPointer = panelPointer;
 
-            var locomotion = Rig.gameObject.AddComponent<VrLocomotion>();
-            locomotion.Initialize(Rig, environment);
+            Locomotion = Rig.gameObject.AddComponent<VrLocomotion>();
+            Locomotion.Initialize(Rig, environment);
+            Teleport = Rig.gameObject.AddComponent<VrTeleport>();
+            Teleport.Initialize(Rig, Locomotion);
+            vrStartTime = Time.unscaledTime;
 
-            Hud = VrHud.Create(ui, Rig.Head.transform, () => Rig.Left.SecondaryPressedThisFrame);
+            var navigation = new VrNavigation
+            {
+                GoToBench = () => GoTo(VrStations.Bench(environment)),
+                GoToComputer = GoToComputer,
+                MovementLabel = () => Locomotion.Mode == VrLocomotion.MoveMode.Teleport ? "Teleporte" : "Contínuo",
+                ToggleMovement = () => Locomotion.Mode = Locomotion.Mode == VrLocomotion.MoveMode.Teleport ? VrLocomotion.MoveMode.Smooth : VrLocomotion.MoveMode.Teleport,
+                PostureLabel = () => Rig.Seated ? "Sentado" : "Em pé",
+                TogglePosture = () => Rig.SetSeated(!Rig.Seated)
+            };
+            Hud = VrHud.Create(ui, Rig.Head.transform, () => Rig.Left.SecondaryPressedThisFrame, nav: navigation);
         }
 
         private void Disable<T>() where T : Behaviour

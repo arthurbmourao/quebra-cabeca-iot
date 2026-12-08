@@ -68,6 +68,18 @@ namespace IoTLab
             initialized = true;
         }
 
+        /// <summary>
+        /// Puts the camera at a position and turns it to a direction at once. Used by the jumps to the bench and to the computer in the
+        /// simulated VR of the Editor. The position is not checked against the room, because the stations are chosen to be inside it.
+        /// </summary>
+        /// <param name="yawDegrees">Around the vertical axis. 0 looks toward +Z and 90 toward +X.</param>
+        public void TeleportTo(Vector3 position, float yawDegrees, float pitchDegrees = 12f)
+        {
+            transform.position = position;
+            SetRotation(yawDegrees, pitchDegrees);
+            initialized = true;
+        }
+
         /// <summary>Advances the camera by one step. Update calls it every frame. Public so it can be tested with fake input.</summary>
         public void Tick(ILabInput source, float deltaTime)
         {

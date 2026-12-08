@@ -42,7 +42,7 @@ Se o programa acende o pino 4, mas nenhum cabo está no pino 4, nada acontece. O
 
 ## Como usar o computador
 
-O computador fica na mesa do fundo da sala, na parede da direita. A tela dele é um painel que flutua na frente do monitor.
+O computador fica na mesa do fundo da sala, na parede da direita. A tela dele é um painel que flutua na frente do monitor. No Quest, não precisa andar até lá: toque em **Computador** no topo do painel de montagem e você vai direto, de frente para a tela. Para voltar à bancada, toque em **Bancada**.
  da linha aparece à direita.
 2. **Edite a linha** com a barra de botões embaixo do código:
    - **Pino -** e **Pino +** trocam o número do pino.
