@@ -139,20 +139,22 @@ namespace IoTLab
             if (startPlaced || environment == null) return;
             if (!Rig.HasTracking && Time.unscaledTime - vrStartTime < TrackingWaitSeconds) return;
             startPlaced = true;
-            GoTo(VrStations.Bench(environment));
+            GoTo(VrStations.Bench(environment), VrHud.SideYaw);
         }
 
         /// <summary>Jumps to a station: the headset user is teleported, and the VR panel follows to the side of the new view.</summary>
-        private void GoTo(StationPose pose)
+        /// <param name="panelYaw">Where the VR panel goes, as an angle to the left of the new view. It depends on the station, so the panel never covers
+        /// what the user came for.</param>
+        private void GoTo(StationPose pose, float panelYaw)
         {
             if (Rig != null) Rig.PlaceHead(pose.Position, pose.Yaw);
             else MoveCameraTo(pose);
-            if (Hud != null) Hud.Place(true);
+            if (Hud != null) Hud.PlaceAside(panelYaw);
         }
 
         private void GoToComputer()
         {
-            if (VrStations.TryComputer(spawner.Context.ComputerScreen, out StationPose pose)) GoTo(pose);
+            if (VrStations.TryComputer(spawner.Context.ComputerScreen, out StationPose pose)) GoTo(pose, VrHud.SideYawAtComputer);
         }
 
         /// <summary>Simulated VR: the same jump, done by moving the screen camera to eye height.</summary>
@@ -176,12 +178,9 @@ namespace IoTLab
             Transform screen = context.ComputerScreen;
             if (screen == null) return;
 
+            // The program is shown on the screen of the monitor itself.
             Computer = EspComputerPanel.Create(context, transform);
-            // The panel floats in front of the monitor, bigger than it, facing into the room.
-            Transform t = Computer.transform;
-            t.position = screen.position + screen.forward * 0.3f + Vector3.up * 0.1f;
-            t.rotation = Quaternion.LookRotation(-screen.forward, Vector3.up);
-            t.localScale = Vector3.one * 0.85f;
+            Computer.PlaceOn(screen);
         }
 
         // ---------- Simulated VR ----------
@@ -198,10 +197,11 @@ namespace IoTLab
                 // Without a headset only the two jumps exist: teleporting and the posture need the controllers and the tracking.
                 var navigation = new VrNavigation
                 {
-                    GoToBench = () => GoTo(VrStations.Bench(environment)),
+                    GoToBench = () => GoTo(VrStations.Bench(environment), VrHud.SideYaw),
                     GoToComputer = GoToComputer
                 };
-                Hud = VrHud.Create(ui, viewCamera.transform, () => Keyboard.current != null && Keyboard.current.yKey.wasPressedThisFrame, simulatedVr: true, nav: navigation);
+                Hud = VrHud.Create(ui, viewCamera.transform, () => Keyboard.current != null && Keyboard.current.yKey.wasPressedThisFrame, simulatedVr: true, nav: navigation,
+                    togglePressed: () => Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame);
             }
             else
             {
@@ -248,14 +248,15 @@ namespace IoTLab
 
             var navigation = new VrNavigation
             {
-                GoToBench = () => GoTo(VrStations.Bench(environment)),
+                GoToBench = () => GoTo(VrStations.Bench(environment), VrHud.SideYaw),
                 GoToComputer = GoToComputer,
                 MovementLabel = () => Locomotion.Mode == VrLocomotion.MoveMode.Teleport ? "Teleporte" : "Contínuo",
                 ToggleMovement = () => Locomotion.Mode = Locomotion.Mode == VrLocomotion.MoveMode.Teleport ? VrLocomotion.MoveMode.Smooth : VrLocomotion.MoveMode.Teleport,
                 PostureLabel = () => Rig.Seated ? "Sentado" : "Em pé",
                 TogglePosture = () => Rig.SetSeated(!Rig.Seated)
             };
-            Hud = VrHud.Create(ui, Rig.Head.transform, () => Rig.Left.SecondaryPressedThisFrame, nav: navigation);
+            Hud = VrHud.Create(ui, Rig.Head.transform, () => Rig.Left.SecondaryPressedThisFrame, nav: navigation,
+                togglePressed: () => Rig.Left.PrimaryPressedThisFrame);
         }
 
         private void Disable<T>() where T : Behaviour

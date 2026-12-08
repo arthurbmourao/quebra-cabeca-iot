@@ -32,8 +32,8 @@ namespace IoTLab
         /// <summary>How far the head stays from the edge of the body of the bench. The bench is in reach and the whole top is in view.</summary>
         public const float BenchGap = 0.40f;
 
-        /// <summary>How far in front of the program screen the user stands. The screen then fills a comfortable part of the view.</summary>
-        public const float ComputerDistance = 1.15f;
+        /// <summary>How far in front of the program screen the user stands. The screen (1.14 m wide) then fills about 48 degrees of the view: all of it is readable without turning the head.</summary>
+        public const float ComputerDistance = 1.3f;
 
         /// <summary>The spot in front of the bench, facing it.</summary>
         public static StationPose Bench(LabEnvironment environment)
@@ -52,9 +52,9 @@ namespace IoTLab
             pose = default;
             if (screen == null) return false;
 
-            // The panel floats 0.3 m in front of the screen (see LabBootstrap), and the user stands in front of the panel.
+            // The program panel is drawn on the screen itself (see EspComputerPanel.PlaceOn), so the user stands in front of the screen.
             Vector3 into = Vector3.ProjectOnPlane(screen.forward, Vector3.up).normalized;
-            Vector3 stand = screen.position + into * (ComputerDistance + 0.3f);
+            Vector3 stand = screen.position + into * ComputerDistance;
             stand.y = 0f;
             float yaw = Mathf.Atan2(-into.x, -into.z) * Mathf.Rad2Deg;
             pose = new StationPose(stand, yaw);

@@ -26,6 +26,7 @@ namespace IoTLab
         private InterfaceManager ui;
         private Transform head;
         private Func<bool> recenterRequested;
+        private Func<bool> toggleRequested;
         private bool simulated;
         private VrNavigation navigation;
         private PanelButton movementButton, postureButton;
@@ -45,10 +46,12 @@ namespace IoTLab
         /// <param name="recenterPressed">Asks to bring the panel back in front of the user. Called every frame.</param>
         /// <param name="simulatedVr">True in the Editor without a headset. Only the text of the controls changes.</param>
         /// <param name="nav">Moving around: the jumps to the bench and the computer, the way of moving and the posture. Optional.</param>
-        public static VrHud Create(InterfaceManager interfaceManager, Transform headTransform, Func<bool> recenterPressed, bool simulatedVr = false, VrNavigation nav = null)
+        /// <param name="togglePressed">Shows or hides the panel when it returns true. Called every frame. Optional.</param>
+        public static VrHud Create(InterfaceManager interfaceManager, Transform headTransform, Func<bool> recenterPressed, bool simulatedVr = false, VrNavigation nav = null, Func<bool> togglePressed = null)
         {
             var go = new GameObject("VrHud");
             var hud = go.AddComponent<VrHud>();
+            hud.toggleRequested = togglePressed;
             hud.Build(interfaceManager, headTransform, recenterPressed, simulatedVr, nav);
             return hud;
         }
@@ -134,7 +137,8 @@ namespace IoTLab
                    "• A / B: girar a peça que está na mão\n" +
                    "• Analógico esquerdo para a frente: mirar. Solte para teleportar\n" +
                    "• Analógico direito: virar a visão em passos\n" +
-                   "• Botão Y: trazer este painel para perto\n\n" +
+                   "• Botão Y: trazer este painel para perto\n" +
+                   "• Botão X: esconder ou mostrar este painel\n\n" +
                    "<b>Botões do topo</b>\n\n" +
                    "• Bancada e Computador: vão direto para lá\n" +
                    "• Teleporte / Contínuo: troca o jeito de andar\n" +
@@ -151,6 +155,7 @@ namespace IoTLab
                    "• R: girar a peça (Shift para o outro lado)\n" +
                    "• W A S D e Q E: andar. Botão direito + mouse: olhar\n" +
                    "• Y: trazer este painel para perto\n" +
+                   "• H: esconder ou mostrar este painel\n" +
                    "• Bancada e Computador (no topo): vão direto para lá\n" +
                    "• F2: voltar para a tela comum\n\n" +
                    "<b>Programar o ESP32</b>\n\n" +
@@ -163,11 +168,29 @@ namespace IoTLab
         /// </summary>
         public void Place(bool atStart)
         {
+            PlaceAside(atStart ? SideYaw : 0f);
+        }
+
+        /// <summary>Where the panel stands at the bench: to the left of the work area, so it does not hide it.</summary>
+        public const float SideYaw = -40f;
+
+        /// <summary>
+        /// Where the panel stands at the computer: farther to the left. The screen of the computer fills about 24 degrees to each side of the view,
+        /// and the panel about 22, so at -40 degrees the two overlapped and the panel hid the left part of the screen.
+        /// </summary>
+        public const float SideYawAtComputer = -75f;
+
+        /// <summary>
+        /// Puts the panel at the given angle from where the user looks (0 is straight ahead, negative is to the left), a little below eye level,
+        /// turned toward the user.
+        /// </summary>
+        public void PlaceAside(float yawOffsetDegrees)
+        {
             Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(head.up, Vector3.up);
             forward.Normalize();
 
-            if (atStart) forward = Quaternion.Euler(0f, -40f, 0f) * forward;
+            forward = Quaternion.Euler(0f, yawOffsetDegrees, 0f) * forward;
             Vector3 position = head.position + forward * 1.05f;
             position.y = Mathf.Max(head.position.y - 0.1f, 1.0f);
             transform.position = position;
@@ -177,7 +200,20 @@ namespace IoTLab
 
         private void Update()
         {
-            if (recenterRequested != null && recenterRequested()) Place(false);
+            if (toggleRequested != null && toggleRequested()) SetVisible(!IsVisible);
+            if (recenterRequested != null && recenterRequested())
+            {
+                SetVisible(true); // asking for it to come closer also brings it back when it was hidden
+                Place(false);
+            }
+        }
+
+        /// <summary>True while the panel is shown. A hidden panel cannot be pointed at, so it never blocks the view or a click.</summary>
+        public bool IsVisible => panel != null && panel.gameObject.activeSelf;
+
+        public void SetVisible(bool visible)
+        {
+            if (panel != null) panel.gameObject.SetActive(visible);
         }
 
         private void LateUpdate()

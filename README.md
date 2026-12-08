@@ -31,37 +31,104 @@ Todos os componentes são gerados por código (geometria 3D procedural). O proje
 
 O exemplo do computador reproduz a sequência da especificação: vermelho por 5 s, verde por 5 s, amarelo por 2 s. A simulação é lógica e não calcula grandezas elétricas.
 
-## Controles
+## Controles e comandos
 
 ### Meta Quest 3
 
-| Ação | Controle |
+| Controle | O que faz | Detalhes |
+|---|---|---|
+| **Raio do controle direito** | Aponta | O raio azul sai do controle e mostra um ponto onde bate. |
+| **Gatilho direito** | Pega, solta e aperta botões | Segure para carregar uma peça ou a ponta de um cabo e solte para encaixar. Sobre um painel, um toque aperta o botão. |
+| **`A` e `B`** (controle direito) | Giram a peça que está na mão | `A` gira 45° para um lado e `B` 45° para o outro. Só funcionam enquanto você segura uma peça. Um LED girado meia-volta troca a polaridade. |
+| **Analógico esquerdo para a frente** | **Teleporte** | Veja o passo a passo abaixo. |
+| **Analógico esquerdo** (só no modo Contínuo) | Anda | Vai na direção em que a cabeça olha. No modo Teleporte ele não anda. |
+| **Analógico direito, para os lados** | Vira a visão | Giro em passos de 30°. Empurre de novo para virar mais. |
+| **`Y`** (controle esquerdo) | Traz o painel de montagem | Põe o painel na sua frente, um pouco abaixo dos olhos. Se ele estava escondido, também o mostra. |
+| **`X`** (controle esquerdo) | Esconde ou mostra o painel de montagem | Um painel escondido não bloqueia a visão nem o raio. |
+
+Não têm função: o gatilho esquerdo, os botões de aperto (grip), os cliques dos analógicos e o botão Menu. O botão Meta (o do sistema) continua abrindo o menu do Quest.
+
+#### O botão do teleporte
+
+O teleporte **não é um botão**: é o **analógico esquerdo empurrado para a frente**.
+
+1. **Mire.** Empurre o analógico esquerdo para a frente, passando de uns 70% do curso. Um arco sai do controle esquerdo e um anel aparece no chão.
+2. **Escolha o lugar.** Mova o controle esquerdo. O anel **verde** mostra que dá para ficar em pé ali. O anel **vermelho** mostra que não dá (dentro da bancada, de um móvel ou fora da sala).
+3. **Vá.** Solte o analógico, deixando-o voltar para menos de 30% do curso. Você aparece no anel, com a mesma altura de cabeça e olhando para o mesmo lado. Se o anel estava vermelho, nada acontece.
+
+Se o analógico esquerdo estiver andando em vez de teleportar, o modo está em **Contínuo**. Toque em **Teleporte / Contínuo** no topo do painel de montagem para voltar ao teleporte.
+
+O teleporte é o padrão porque é o jeito de se mover que a Meta recomenda: não precisa de espaço para andar e não causa enjoo. Você já começa na frente da bancada, ao alcance dela.
+
+#### Botões do painel de montagem
+
+O painel flutua ao lado da bancada. Aponte com o raio e aperte o gatilho direito.
+
+| Botão | O que faz |
 |---|---|
-| Apontar | Raio do controle direito |
-| Pegar, soltar e apertar botões | Gatilho direito |
-| Girar a peça na mão | `A` e `B` (45° para cada lado) |
-| Teleportar | Empurrar o analógico esquerdo para a frente para mirar (um arco e um anel verde mostram onde você vai parar) e soltar para ir |
-| Ir direto a um lugar | Botões **Bancada** e **Computador**, no topo do painel de montagem |
-| Virar a visão | Analógico direito (giro em passos de 30°) |
-| Trazer o painel de montagem para perto | Botão `Y` |
+| **Bancada** | Leva você para a frente da bancada, de frente para ela. O painel vai junto e fica à esquerda da vista (40°). |
+| **Computador** | Leva você para a frente da tela do computador, de frente para ela. O painel vai junto e fica bem mais à esquerda (75°), para não cobrir a tela. |
+| **Teleporte / Contínuo** | Troca o jeito de andar. O texto do botão mostra o modo atual. |
+| **Em pé / Sentado** | Ajusta a altura dos olhos. **Sentado** levanta você até 1,45 m, para a bancada ficar na altura certa. |
+| **Validar montagem** | Confere o circuito e lista os problemas, em português. |
+| **Ajuda** | Abre a ajuda passo a passo. Dentro dela: **< Anterior**, **Próxima >** e **Fechar**. |
+| **Executar simulação / Parar simulação** | Liga o sinaleiro com o programa que está na placa. Fica apagado até a montagem ser validada e a placa ter um programa. |
 
-O teleporte é o padrão porque é o jeito de se mover que a Meta recomenda: não precisa de espaço para andar e não causa enjoo. No topo do painel, o botão **Teleporte / Contínuo** troca para o movimento suave com o analógico esquerdo, e **Em pé / Sentado** ajusta a altura dos olhos para quem joga sentado. Você já começa na frente da bancada, ao alcance dela.
+#### Computador de programação
 
-**Mão firme, para quem tem tremor:** ao ligar um cabo, o pino escolhido fica segurado. O marcador só passa para o pino vizinho depois que o raio ficar uns 0,25 s em cima dele, então o tremor não troca o pino sem querer, e soltar o gatilho liga o cabo no pino em que você estava firme. Sair de cima do pino, ou escolher o primeiro, é imediato. O tempo é CablePlug.SwitchDelaySeconds (0 desliga).
+A tela fica na mesa do fundo, na parede da direita (toque em **Computador** para ir até lá). Aponte para uma linha do programa e aperte o gatilho para selecioná-la. O guia completo está em [`GUIA_PROGRAMACAO_ESP32.md`](GUIA_PROGRAMACAO_ESP32.md).
 
-O painel de montagem (validar, ajuda, simulação, mensagens) fica flutuando ao lado da bancada. O computador de programação fica na mesa do fundo, na parede da direita.
+| Botão | O que faz |
+|---|---|
+| **Pino - / Pino +** | Troca o número do pino da linha selecionada (2, 4, 25, 26, 27, 32, 33). |
+| **IN/OUT** ou **HIGH/LOW** | Em `pinMode`, alterna entre INPUT e OUTPUT. Em `digitalWrite`, alterna entre HIGH e LOW. |
+| **Tempo - / Tempo +** | Muda o `delay` de 0,5 em 0,5 segundo, de 0,5 s a 10 s. |
+| **Subir / Descer / Apagar** | Move ou remove a linha selecionada. |
+| **+ pinMode / + digitalWrite / + delay** | Acrescenta uma linha depois da selecionada. |
+| **Verificar** | Confere o programa, explica os erros e mostra o que os LEDs vão fazer. |
+| **Enviar para o ESP32** | Guarda o programa na placa. A placa precisa estar na bancada. |
+| **Carregar exemplo / Limpar / Apagar placa** | Carrega o sinaleiro de exemplo, esvazia o texto ou apaga o programa da placa. |
 
-### Tela de computador
+#### Montar o circuito
+
+| Ação | Como fazer |
+|---|---|
+| Pegar uma peça | Aponte para ela (ela ganha um destaque) e segure o gatilho direito. |
+| Encaixar | Leve a peça até o local indicado. A guia **azul** mostra onde cabe, a **verde** que serve e a **vermelha** que não serve. Solte o gatilho. |
+| Ligar um cabo | Pegue a **ponta** do cabo, leve até um pino, um terminal ou um furo da protoboard (um marcador verde ou vermelho aparece) e solte. |
+| Desligar um cabo | Pegue a ponta que está ligada: ao puxá-la, a ligação é desfeita. |
+| Mão firme | O pino escolhido fica segurado. O marcador só passa para o pino vizinho depois que o raio fica uns 0,25 s em cima dele. Isso evita trocar de pino por causa de tremor, e soltar o gatilho liga no pino em que você estava firme. Sair de cima do pino é imediato. O tempo é `CablePlug.SwitchDelaySeconds`, e 0 desliga. |
+
+### VR simulado, no Editor, sem headset
+
+No Play, o laboratório liga o VR simulado depois de 1,5 s sem encontrar um headset. Os dois controles aparecem, o direito aponta para onde o mouse aponta, e o painel VR substitui a interface plana.
+
+| Tecla ou botão | O que faz |
+|---|---|
+| Mouse | Aponta (controle direito) |
+| Botão esquerdo do mouse | Pega, solta e aperta botões (gatilho) |
+| `R` (`Shift` + `R` para o outro lado) | Gira a peça (`A` e `B`) |
+| `W` `A` `S` `D` ou setas, `Q` `E`, `Shift` | Andam, descem e sobem, correm |
+| Botão direito do mouse, com o mouse | Olha ao redor |
+| `Y` | Traz o painel de montagem para perto |
+| `H` | Esconde ou mostra o painel de montagem |
+| **Bancada** e **Computador** (no painel) | Levam a câmera até lá |
+| `F2` | Volta para a tela comum e liga o VR simulado de novo |
+
+O VR simulado não tem teleporte nem a postura sentado, porque eles dependem dos controles reais.
+
+### Tela de computador (mouse e teclado)
 
 | Ação | Controle |
 |---|---|
 | Andar | `W` `A` `S` `D` ou setas |
-| Subir e descer | `E` e `Q` |
+| Descer e subir | `Q` e `E` |
 | Correr | `Shift` |
 | Olhar ao redor | Segurar o botão direito do mouse e mover |
 | Pegar, soltar e clicar | Botão esquerdo do mouse |
 | Girar a peça segurada | Roda do mouse (15°) ou `R` (45°, com `Shift` ao contrário) |
 
+No Editor, o botão **Play** liga o VR simulado. Use `F2` para ver a tela comum, que é a que roda no navegador (WebGL).
 ## Gerar o APK para o Quest 3 (GitHub Actions)
 
 O APK é gerado na nuvem pelo workflow [`build-quest-apk.yml`](.github/workflows/build-quest-apk.yml). Não precisa do módulo Android do Unity na sua máquina.

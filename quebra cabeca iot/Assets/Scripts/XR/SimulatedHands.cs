@@ -42,8 +42,8 @@ namespace IoTLab
         private void Build(Camera camera)
         {
             head = camera;
-            leftHand = VrRig.CreateControllerModel(transform, "LeftController");
-            rightHand = VrRig.CreateControllerModel(transform, "RightController");
+            leftHand = VrRig.CreateControllerModel(transform, "LeftController", left: true);
+            rightHand = VrRig.CreateControllerModel(transform, "RightController", left: false);
 
             rayLine = new GameObject("PointerRay").AddComponent<LineRenderer>();
             rayLine.transform.SetParent(transform, false);

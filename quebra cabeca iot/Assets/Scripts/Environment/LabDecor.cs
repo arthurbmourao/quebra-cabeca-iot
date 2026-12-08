@@ -6,7 +6,7 @@ namespace IoTLab
 {
     /// <summary>
     /// Furnishes the lab so that it looks like a room and not an empty box: ceiling with light panels, grid on the floor
-    /// and a rug, windows, a door, a whiteboard, cabinets, shelves, a second desk with a computer, a stool, a plant,
+    /// and a rug, windows, a door, a whiteboard, cabinets, shelves, a second desk with a computer, a plant,
     /// posters and small objects. Everything is made in code from boxes, cylinders and spheres, like the components.
     ///
     /// Rules for everything made here:
@@ -19,6 +19,9 @@ namespace IoTLab
     public static class LabDecor
     {
         public const string RootName = "Decor";
+
+        /// <summary>Size of the screen of the lab computer, in meters. It has the shape of the program panel, so the panel fits it exactly.</summary>
+        public const float ProgramScreenWidth = 1.14f, ProgramScreenHeight = 0.798f;
 
         /// <param name="parent">The geometry root of the environment.</param>
         /// <param name="room">Inner volume of the room.</param>
@@ -88,7 +91,6 @@ namespace IoTLab
                 LeftWall();
                 RightWall();
                 FrontWall();
-                Stool();
                 SetShadows();
             }
 
@@ -294,13 +296,13 @@ namespace IoTLab
                 Box(w, "DeskBackPanel", deskX, 0.55f, 0.03f, 1.94f, 0.4f, 0.015f, steel);
                 Block(w, deskX, 0.4f, 0.35f, 2.0f, 0.8f, 0.7f);
 
-                Box(w, "MonitorBase", deskX, 0.775f, 0.3f, 0.22f, 0.015f, 0.16f, black);
-                Box(w, "MonitorNeck", deskX, 0.87f, 0.28f, 0.04f, 0.18f, 0.03f, black);
-                Box(w, "MonitorBody", deskX, 1.1f, 0.28f, 0.62f, 0.38f, 0.03f, black);
-                Box(w, "MonitorScreen", deskX, 1.1f, 0.2955f, 0.57f, 0.33f, 0.004f, glowScreen);
-                Material[] code = { green, yellow, white, lightBlue, orange };
-                for (int i = 0; i < 6; i++)
-                    Box(w, "CodeLine", deskX + 0.22f - (0.04f * (i % 3)) - 0.12f, 1.22f - i * 0.045f, 0.299f, 0.2f + 0.05f * (i % 3), 0.012f, 0.002f, code[i % code.Length]);
+                // The monitor is as big as the program panel, which is drawn right on its screen (see EspComputerPanel.PlaceOn). A small monitor
+                // with a bigger panel floating in front of it looked like two computers, one behind the other.
+                const float screenCenterY = 1.3f;
+                Box(w, "MonitorBase", deskX, 0.775f, 0.3f, 0.4f, 0.015f, 0.2f, black);
+                Box(w, "MonitorNeck", deskX, 0.83f, 0.28f, 0.07f, 0.1f, 0.03f, black);
+                Box(w, "MonitorBody", deskX, screenCenterY, 0.28f, ProgramScreenWidth + 0.08f, ProgramScreenHeight + 0.08f, 0.03f, black);
+                Box(w, "MonitorScreen", deskX, screenCenterY, 0.2955f, ProgramScreenWidth, ProgramScreenHeight, 0.004f, glowScreen);
                 Box(w, "Keyboard", deskX, 0.775f, 0.52f, 0.42f, 0.02f, 0.14f, darkSteel);
                 Box(w, "Mouse", deskX - 0.35f, 0.78f, 0.5f, 0.06f, 0.025f, 0.1f, black);
                 Box(w, "Notebook", deskX + 0.6f, 0.77f, 0.45f, 0.2f, 0.015f, 0.28f, white);
@@ -355,31 +357,16 @@ namespace IoTLab
                     Box(w, "PosterPin", 1.6f + 0.16f, 1.38f + i * 0.058f, 0.034f, 0.04f, 0.02f, 0.006f, gold);
                 }
 
-                // Bin and a stack of cardboard boxes.
-                Cyl(w, "Bin", -3.05f, 0.2f, 0.25f, 0.15f, 0.4f, darkSteel);
-                Cyl(w, "BinRim", -3.05f, 0.4f, 0.25f, 0.16f, 0.015f, black);
-                Block(w, -3.05f, 0.25f, 0.25f, 0.34f, 0.5f, 0.34f);
+                // Bin (well away from the plant in the corner) and a stack of cardboard boxes.
+                Cyl(w, "Bin", 0.6f, 0.2f, 0.25f, 0.15f, 0.4f, darkSteel);
+                Cyl(w, "BinRim", 0.6f, 0.4f, 0.25f, 0.16f, 0.015f, black);
+                Block(w, 0.6f, 0.25f, 0.25f, 0.34f, 0.5f, 0.34f);
 
                 Box(w, "CardboardBox_0", 2.8f, 0.175f, 0.25f, 0.5f, 0.35f, 0.4f, cardboard);
                 var second = Box(w, "CardboardBox_1", 2.78f, 0.5f, 0.25f, 0.4f, 0.3f, 0.35f, cardboard);
                 second.transform.localRotation = Quaternion.Euler(0f, 8f, 0f);
                 Box(w, "CardboardBox_2", 2.95f, 0.125f, 0.7f, 0.35f, 0.25f, 0.3f, cardboard);
                 Block(w, 2.85f, 0.35f, 0.45f, 0.65f, 0.7f, 0.8f);
-            }
-
-            // ---------- Stool next to the bench ----------
-
-            private void Stool()
-            {
-                var stool = new GameObject("Stool").transform;
-                stool.SetParent(decor, false);
-                stool.localPosition = new Vector3(0.9f, 0f, -1.0f);
-
-                Cyl(stool, "StoolSeat", 0f, 0.62f, 0f, 0.17f, 0.05f, wood);
-                foreach (Vector2 leg in new[] { new Vector2(0.1f, 0.1f), new Vector2(-0.1f, 0.1f), new Vector2(0.1f, -0.1f), new Vector2(-0.1f, -0.1f) })
-                    Cyl(stool, "StoolLeg", leg.x, 0.3f, leg.y, 0.012f, 0.6f, darkSteel);
-                Cyl(stool, "StoolRing", 0f, 0.25f, 0f, 0.14f, 0.012f, darkSteel);
-                blocked.Add(new Bounds(stool.TransformPoint(new Vector3(0f, 0.35f, 0f)), new Vector3(0.36f, 0.7f, 0.36f)));
             }
 
             // ---------- Shadows ----------
@@ -389,7 +376,7 @@ namespace IoTLab
             // decoration would put odd patches of shadow on the floor and walls.
             private static readonly string[] ShadowCasters =
             {
-                "Locker", "Counter", "RackPost", "RackShelf", "Desk", "Chair", "Plant", "Cardboard", "Stool", "Bin"
+                "Locker", "Counter", "RackPost", "RackShelf", "Desk", "Chair", "Plant", "Cardboard", "Bin"
             };
 
             private void SetShadows()

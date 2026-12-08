@@ -399,7 +399,7 @@ namespace IoTLab.Tests
             Assert.IsTrue(locomotion.IsStandable(station.Position), "the user can stand there");
             Vector3 toScreen = screen.position - station.Position;
             toScreen.y = 0f;
-            Assert.AreEqual(VrStations.ComputerDistance + 0.3f, toScreen.magnitude, 0.05f);
+            Assert.AreEqual(VrStations.ComputerDistance, toScreen.magnitude, 0.05f);
             Assert.AreEqual(1f, Vector3.Dot(toScreen.normalized, station.Forward), 1e-3f, "facing the screen");
             Assert.IsFalse(VrStations.TryComputer(null, out _), "a room without a computer has no station");
         }
@@ -450,6 +450,134 @@ namespace IoTLab.Tests
             VrHud plain = VrHud.Create(ui, camera.transform, null);
             Track(plain.gameObject);
             Assert.IsFalse(plain.Panel.Buttons.Any(b => b.Text == "Bancada" || b.Text == "Computador"));
+        }
+
+        [Test]
+        public void TheSpotWhereTheStoolWas_IsFreeToTeleportTo()
+        {
+            VrLocomotion locomotion = MakeLocomotion(false);
+
+            Assert.IsFalse(environment.GetComponentsInChildren<Transform>().Any(t => t.name.StartsWith("Stool")), "the stool is gone");
+            Assert.IsTrue(locomotion.IsStandable(new Vector3(0.9f, 0f, -1.0f)), "a stool there used to block the teleport");
+        }
+
+        // How many view directions have both panels in them: where one panel hides part of the other.
+        private static int DirectionsWhereOnePanelHidesTheOther(Camera camera, VrHud hud, EspComputerPanel computer)
+        {
+            int count = 0;
+            for (float yaw = -130f; yaw <= 60f; yaw += 0.5f)
+            {
+                for (float pitch = -35f; pitch <= 35f; pitch += 2f)
+                {
+                    Quaternion look = camera.transform.rotation * Quaternion.Euler(pitch, yaw, 0f);
+                    var ray = new Ray(camera.transform.position, look * Vector3.forward);
+                    if (hud.Panel.Raycast(ray, 10f, out _, out _) && computer.Panel.Raycast(ray, 10f, out _, out _)) count++;
+                }
+            }
+            return count;
+        }
+
+        [Test]
+        public void AtTheComputer_TheAssemblyPanelStaysOutOfTheWayOfTheScreen()
+        {
+            SpawnLab();
+            Transform screen = environment.ComputerScreen;
+            Assert.IsTrue(VrStations.TryComputer(screen, out StationPose station));
+
+            // The user stands at the computer station, looking at the program screen.
+            Camera camera = MakeCamera();
+            camera.transform.SetPositionAndRotation(new Vector3(station.Position.x, 1.6f, station.Position.z), Quaternion.Euler(0f, station.Yaw, 0f));
+            EspComputerPanel computer = EspComputerPanel.Create(new LabContext(), null);
+            Track(computer.gameObject);
+            computer.PlaceOn(screen);
+
+
+            VrHud hud = VrHud.Create(MakeInterface(), camera.transform, null);
+            Track(hud.gameObject);
+
+            hud.PlaceAside(-40f); // where it used to go
+            Assert.Greater(DirectionsWhereOnePanelHidesTheOther(camera, hud, computer), 0, "at -40 degrees the panel covered the screen");
+
+            hud.PlaceAside(VrHud.SideYawAtComputer);
+            Assert.AreEqual(0, DirectionsWhereOnePanelHidesTheOther(camera, hud, computer), "at the computer the panel is out of the way");
+        }
+
+        [Test]
+        public void ThePanel_CanBeHiddenAndShown_AndAHiddenPanelCannotBePointedAt()
+        {
+            SpawnLab();
+            Camera camera = MakeCamera();
+            bool toggle = false, recenter = false;
+            VrHud hud = VrHud.Create(MakeInterface(), camera.transform, () => recenter, togglePressed: () => toggle);
+            Track(hud.gameObject);
+            Vector3 toPanel = (hud.transform.position - camera.transform.position).normalized;
+            var ray = new Ray(camera.transform.position, toPanel);
+
+            Assert.IsTrue(hud.IsVisible);
+            Assert.IsTrue(hud.Panel.Raycast(ray, 10f, out _, out _), "it is where it was put");
+
+            toggle = true;
+            Call(hud, "Update");
+            toggle = false;
+            Assert.IsFalse(hud.IsVisible);
+            Assert.IsFalse(hud.Panel.Raycast(ray, 10f, out _, out _), "hidden, it does not catch clicks nor block the ray");
+
+            toggle = true;
+            Call(hud, "Update");
+            toggle = false;
+            Assert.IsTrue(hud.IsVisible, "the same key shows it again");
+
+            hud.SetVisible(false);
+            recenter = true;
+            Call(hud, "Update");
+            Assert.IsTrue(hud.IsVisible, "asking for it to come close also brings it back");
+        }
+
+        // ---------- The controller the user sees in his hand ----------
+
+        [Test]
+        public void TheControllerModel_HasTheParts_OfAQuestTouchController()
+        {
+            var parent = new GameObject("Hand");
+            Track(parent);
+            Transform model = VrRig.CreateControllerModel(parent.transform, "Right");
+
+            string[] names = model.GetComponentsInChildren<Transform>().Select(t => t.name).ToArray();
+            foreach (string part in new[] { "Handle", "Head", "FacePlate", "StickCap", "ButtonLower", "ButtonUpper", "Trigger" })
+                CollectionAssert.Contains(names, part);
+            Assert.IsEmpty(model.GetComponentsInChildren<Collider>(), "the pointing ray goes through the controller, it never hits it");
+            Assert.IsNull(model.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Tip"), "no ball on a stick any more");
+        }
+
+        [Test]
+        public void TheTwoControllers_AreMirrorImages_StickInsideAndButtonsOutside()
+        {
+            var parent = new GameObject("Hands");
+            Track(parent);
+            Transform left = VrRig.CreateControllerModel(parent.transform, "L", left: true);
+            Transform right = VrRig.CreateControllerModel(parent.transform, "R", left: false);
+
+            Vector3 Part(Transform model, string name) => model.GetComponentsInChildren<Transform>().First(t => t.name == name).position;
+            Assert.Greater(Part(left, "StickCap").x, Part(left, "ButtonUpper").x, "left hand: the stick is on the side of the other hand, the buttons outside");
+            Assert.Less(Part(right, "StickCap").x, Part(right, "ButtonUpper").x, "right hand: the other way round");
+        }
+
+        [Test]
+        public void OnARealController_TheHandleIsInThePalm_AndTheRayStartsAtTheFrontOfTheHead()
+        {
+            var parent = new GameObject("Hand");
+            Track(parent);
+            Transform model = VrRig.CreateControllerModel(parent.transform, "R", gripFrame: true);
+
+            Transform Find(string name) => model.GetComponentsInChildren<Transform>().First(t => t.name == name);
+            Assert.AreEqual(0f, Find("Handle").position.magnitude, 1e-4f, "the grip pose is in the palm, on the handle");
+
+            // The ray starts at the origin of the body frame and goes along its Z axis, which is the grip turned by the aim pitch.
+            Transform body = Find("Body");
+            Quaternion aim = Quaternion.Euler(XrHand.GripToAimPitchDegrees, 0f, 0f);
+            Assert.AreEqual(1f, Quaternion.Dot(aim, body.localRotation), 1e-4f);
+            Assert.Greater(Find("Head").position.z, Find("Handle").position.z - 0.05f, "the head is up front, above the handle");
+            Assert.Greater(Find("Head").position.y - Find("Handle").position.y, 0.0f, "and above it");
         }
 
         // ---------- Simulated VR (the Editor, no headset) ----------
@@ -647,8 +775,19 @@ namespace IoTLab.Tests
             OnPanel("Computador").Click();
             Vector3 toScreen = environment.ComputerScreen.position - camera.transform.position;
             toScreen.y = 0f;
-            Assert.AreEqual(VrStations.ComputerDistance + 0.3f, toScreen.magnitude, 0.05f);
+            Assert.AreEqual(VrStations.ComputerDistance, toScreen.magnitude, 0.05f);
+
+            // The panel comes along, to the left of the new view, and farther to the left at the computer.
+            float PanelAngle()
+            {
+                Vector3 toHud = bootstrap.Hud.transform.position - camera.transform.position;
+                toHud.y = 0f;
+                return Vector3.SignedAngle(Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up), toHud, Vector3.up);
+            }
+            Assert.AreEqual(VrHud.SideYawAtComputer, PanelAngle(), 0.5f);
+
             OnPanel("Bancada").Click();
+            Assert.AreEqual(VrHud.SideYaw, PanelAngle(), 0.5f);
             Assert.AreEqual(VrStations.Bench(environment).Position.z, camera.transform.position.z, 1e-3f);
             Assert.AreEqual(1.55f, camera.transform.position.y, 1e-3f);
             Assert.IsFalse(bootstrap.Hud.Panel.Buttons.Any(b => b.Text == "Teleporte"), "teleporting needs the controllers, so it is left out");

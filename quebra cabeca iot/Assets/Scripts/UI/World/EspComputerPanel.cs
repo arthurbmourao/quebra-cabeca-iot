@@ -98,6 +98,21 @@ namespace IoTLab
             return component;
         }
 
+        /// <summary>How far in front of the glass the panel is drawn, so the two surfaces do not flicker into each other.</summary>
+        private const float DistanceFromScreen = 0.006f;
+
+        /// <summary>
+        /// Draws the panel on the screen of the computer, with the size of the screen. The monitor then shows the program, and nothing floats
+        /// in front of it. The screen is a flat box that looks into the room along its forward axis.
+        /// </summary>
+        public void PlaceOn(Transform screen)
+        {
+            Vector3 size = screen.lossyScale;
+            transform.position = screen.position + screen.forward * (size.z * 0.5f + DistanceFromScreen);
+            transform.rotation = Quaternion.LookRotation(-screen.forward, screen.up);
+            transform.localScale = Vector3.one * (size.x / (PanelWidth * WorldPanel.UnitsToMeters));
+        }
+
         private void Build(LabContext labContext)
         {
             context = labContext;

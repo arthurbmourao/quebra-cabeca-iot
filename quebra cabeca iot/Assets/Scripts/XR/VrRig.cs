@@ -76,8 +76,8 @@ namespace IoTLab
 
             Left = new XrHand(false);
             Right = new XrHand(true);
-            leftVisual = CreateControllerModel(transform, "LeftController");
-            rightVisual = CreateControllerModel(transform, "RightController");
+            leftVisual = CreateControllerModel(transform, "LeftController", left: true, gripFrame: true);
+            rightVisual = CreateControllerModel(transform, "RightController", left: false, gripFrame: true);
             BuildRay();
 
             UseFloorOrigin();
@@ -188,17 +188,68 @@ namespace IoTLab
 
         // ---------- Controllers ----------
 
-        /// <summary>A simple model of a Touch controller, made of a few shapes, with its forward axis along the pointing direction.</summary>
-        public static Transform CreateControllerModel(Transform parent, string name)
+        // The model is drawn in the frame of the pointing ray: +Z is where the ray goes, +Y is up, and the origin is where the ray starts,
+        // at the front of the head of the controller. The handle leans back and down from there, like in the real one.
+        private const float HandleLeanDegrees = 30f;   // from vertical, the top of the handle leaning toward the front
+        private static readonly Vector3 HandleCenter = new Vector3(0f, -0.065f, -0.07f);
+        private static readonly Vector3 HeadCenter = new Vector3(0f, -0.012f, -0.035f);
+
+        /// <summary>
+        /// A model of a Meta Quest Touch controller (the Quest 3 one, without the tracking ring): light grey body, a rounded head with a dark
+        /// face plate on top that holds the thumbstick and the two face buttons, a trigger at the front of the handle, and the handle below.
+        /// The user sees the same controller in the virtual hand as in the real one, so he knows where the trigger and the buttons are.
+        /// </summary>
+        /// <param name="left">The left one has the X and Y buttons on the right of the stick, the right one has A and B on the left of it.</param>
+        /// <param name="gripFrame">True when the parent follows the grip pose of the headset (the real controllers). False when the parent
+        /// already points along the ray (the simulated hands).</param>
+        public static Transform CreateControllerModel(Transform parent, string name, bool left = false, bool gripFrame = false)
         {
             var root = new GameObject(name).transform;
             root.SetParent(parent, false);
-            Material body = MaterialFactory.Get(new Color(0.12f, 0.13f, 0.16f), 0.1f, 0.5f);
-            Material accent = MaterialFactory.Get(new Color(0.3f, 0.75f, 1f), 0f, 0.4f);
-            // The handle, tilted like the real one, and the tracking ring at the top.
-            GameObject handle = ProceduralShapes.Box("Handle", root, new Vector3(0f, 0f, 0.02f), new Vector3(0.032f, 0.028f, 0.115f), body);
-            handle.transform.localRotation = Quaternion.Euler(-20f, 0f, 0f);
-            ProceduralShapes.Sphere("Tip", root, new Vector3(0f, 0.012f, 0.085f), 0.014f, accent);
+
+            // The body is built in the frame of the ray. With a grip pose the whole body is turned to the ray's frame and moved so that
+            // the handle, not the tip, is in the palm.
+            var body = new GameObject("Body").transform;
+            body.SetParent(root, false);
+            if (gripFrame)
+            {
+                body.localRotation = Quaternion.Euler(XrHand.GripToAimPitchDegrees, 0f, 0f);
+                body.localPosition = -(body.localRotation * HandleCenter);
+            }
+
+            Material shell = MaterialFactory.Get(new Color(0.7f, 0.71f, 0.74f), 0f, 0.5f);
+            Material plate = MaterialFactory.Get(new Color(0.1f, 0.1f, 0.11f), 0.1f, 0.5f);
+            Material rubber = MaterialFactory.Get(new Color(0.05f, 0.05f, 0.06f), 0f, 0.3f);
+            Material button = MaterialFactory.Get(new Color(0.45f, 0.46f, 0.5f), 0.1f, 0.5f);
+
+            // Handle: a cylinder along the lean of the handle.
+            GameObject handle = ProceduralShapes.Cylinder("Handle", body, HandleCenter, 0.0165f, 0.1f, shell);
+            handle.transform.localRotation = Quaternion.Euler(HandleLeanDegrees, 0f, 0f);
+
+            // Head: a rounded puck, wider than the handle, with a flat top for the face plate.
+            GameObject head = ProceduralShapes.Cylinder("Head", body, HeadCenter, 0.5f, 1f, shell);
+            head.transform.localScale = new Vector3(0.062f, 0.016f, 0.088f);
+
+            // Face plate on top of the head, tilted toward the user. Stick and buttons sit on it.
+            var face = new GameObject("Face").transform;
+            face.SetParent(body, false);
+            face.localPosition = new Vector3(0f, HeadCenter.y + 0.016f + 0.003f, HeadCenter.z - 0.004f);
+            face.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            GameObject faceplate = ProceduralShapes.Cylinder("FacePlate", face, Vector3.zero, 0.026f, 0.006f, plate);
+            faceplate.transform.localScale = new Vector3(0.052f, 0.003f, 0.062f);
+
+            // The thumbstick is on the inner side (toward the other hand), the two buttons on the outer side.
+            float inner = left ? 1f : -1f;
+            ProceduralShapes.Cylinder("StickBase", face, new Vector3(inner * 0.006f, 0.004f, 0.008f), 0.0105f, 0.003f, rubber);
+            ProceduralShapes.Cylinder("StickStem", face, new Vector3(inner * 0.006f, 0.009f, 0.008f), 0.0045f, 0.011f, rubber);
+            ProceduralShapes.Cylinder("StickCap", face, new Vector3(inner * 0.006f, 0.0155f, 0.008f), 0.0095f, 0.004f, rubber);
+            float outer = -inner;
+            ProceduralShapes.Cylinder("ButtonLower", face, new Vector3(outer * 0.013f, 0.0045f, -0.008f), 0.0058f, 0.004f, button);
+            ProceduralShapes.Cylinder("ButtonUpper", face, new Vector3(outer * 0.013f, 0.0045f, 0.014f), 0.0058f, 0.004f, button);
+
+            // Trigger: a lever on the front of the handle, just under the head.
+            GameObject trigger = ProceduralShapes.Box("Trigger", body, new Vector3(0f, -0.047f, -0.037f), new Vector3(0.016f, 0.04f, 0.012f), shell);
+            trigger.transform.localRotation = Quaternion.Euler(HandleLeanDegrees - 8f, 0f, 0f);
             return root;
         }
 

@@ -44,7 +44,7 @@ namespace IoTLab.Tests
             Assert.Greater(renderers, 150, "furniture, shelves, windows and small objects");
             Assert.Less(renderers, 700, "WebGL budget: every renderer is a draw call");
 
-            foreach (string name in new[] { "Ceiling", "Rug", "Whiteboard", "DoorPanel", "WindowPane", "Locker", "Counter", "DeskTop", "RackShelf", "Stool", "Extinguisher" })
+            foreach (string name in new[] { "Ceiling", "Rug", "Whiteboard", "DoorPanel", "WindowPane", "Locker", "Counter", "DeskTop", "RackShelf", "Extinguisher" })
                 Assert.IsTrue(decor.GetComponentsInChildren<Transform>().Any(t => t.name.StartsWith(name)), "missing " + name);
         }
 
@@ -71,6 +71,43 @@ namespace IoTLab.Tests
             {
                 foreach (Renderer r in decor.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith(name)))
                     Assert.AreEqual(ShadowCastingMode.Off, r.shadowCastingMode, r.name);
+            }
+        }
+
+        [Test]
+        public void TheBinAndThePlant_DoNotStandInsideEachOther()
+        {
+            Bounds Floor(Renderer r) { Bounds b = r.bounds; b.center = new Vector3(b.center.x, 0f, b.center.z); b.size = new Vector3(b.size.x, 0f, b.size.z); return b; }
+            Renderer bin = decor.GetComponentsInChildren<Renderer>().First(r => r.name == "Bin");
+            Renderer pot = decor.GetComponentsInChildren<Renderer>().First(r => r.name == "PlantPot");
+
+            Assert.IsFalse(Floor(bin).Intersects(Floor(pot)), "the two do not share the same piece of floor");
+        }
+
+        [Test]
+        public void TheMonitorIsExactlyAsBigAsTheProgramPanel_SoThePanelIsItsScreen()
+        {
+            Transform screen = lab.ComputerScreen;
+            Assert.IsNotNull(screen);
+            Assert.AreEqual(LabDecor.ProgramScreenWidth, screen.lossyScale.x, 1e-3f);
+            Assert.AreEqual(LabDecor.ProgramScreenHeight, screen.lossyScale.y, 1e-3f);
+
+            var computer = EspComputerPanel.Create(new LabContext(), null);
+            try
+            {
+                computer.PlaceOn(screen);
+                Renderer glass = screen.GetComponent<Renderer>();
+                Vector3 local = screen.InverseTransformPoint(computer.transform.position);
+                Assert.AreEqual(0f, local.x, 1e-3f, "centered on the screen");
+                Assert.AreEqual(0f, local.y, 1e-3f, "centered on the screen");
+                Assert.AreEqual(0.5f + 0.006f / screen.lossyScale.z, local.z, 1e-2f, "right on the glass, a hair in front of it");
+                Assert.AreEqual(1f, Vector3.Dot(-computer.transform.forward, screen.forward), 1e-4f, "reads from the room side");
+                Assert.AreEqual(screen.lossyScale.x, 1.2f * computer.transform.localScale.x, 1e-3f, "same width as the screen");
+                Assert.IsNotNull(glass);
+            }
+            finally
+            {
+                Object.DestroyImmediate(computer.gameObject);
             }
         }
 
@@ -108,7 +145,7 @@ namespace IoTLab.Tests
         [Test]
         public void TheFurnitureBlocksTheCamera_ButNotTheStartNorTheBench()
         {
-            Assert.Greater(lab.BlockedVolumes.Count, 8, "bench, locker, counter, desk, chair, rack, plant, bin, boxes, stool");
+            Assert.Greater(lab.BlockedVolumes.Count, 8, "bench, locker, counter, desk, chair, rack, plant, bin, boxes");
 
             Vector3 start = lab.CameraStartPosition;
             foreach (Bounds volume in lab.BlockedVolumes)
