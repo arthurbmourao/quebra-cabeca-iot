@@ -117,6 +117,8 @@ jobs:
           androidExportType: androidPackage
           versioning: None
           allowDirtyBuild: true
+          # Unity writes its log to a file of the workspace, so the errors can be read after the step (see the step 'What did Unity report?').
+          customParameters: -logFile /github/workspace/unity-build-1.log
       # Exit code 137 means the process was killed. If the kernel did it because of memory, the line is in its log.
       - name: Why did the build stop?
         if: steps.build1.outcome == 'failure'
@@ -144,6 +146,8 @@ jobs:
           androidExportType: androidPackage
           versioning: None
           allowDirtyBuild: true
+          # Unity writes its log to a file of the workspace, so the errors can be read after the step (see the step 'What did Unity report?').
+          customParameters: -logFile /github/workspace/unity-build-2.log
       - name: Build the APK (third try)
         id: build3
         if: steps.build1.outcome == 'failure' && steps.build2.outcome == 'failure'
@@ -164,6 +168,33 @@ jobs:
           androidExportType: androidPackage
           versioning: None
           allowDirtyBuild: true
+          # Unity writes its log to a file of the workspace, so the errors can be read after the step (see the step 'What did Unity report?').
+          customParameters: -logFile /github/workspace/unity-build-3.log
+      # The log of Unity is long, and the page of the run only shows it to people who are signed in. This step copies the lines that matter
+      # (compiler errors, exceptions, a failed build) into annotations, which anyone can read on the page of the run, and keeps the whole log
+      # as an artifact.
+      - name: What did Unity report?
+        if: always()
+        run: |
+          shopt -s nullglob
+          sudo chmod a+r unity-build-*.log 2>/dev/null || true
+          for f in unity-build-*.log; do
+            echo "== $f ($(sudo wc -l < "$f") lines)"
+            sudo grep -n -i -E "error CS[0-9]+|BuildFailedException|Build Failed|Error building Player|Exception:|Aborting batchmode|Fatal Error|Unable to find|Failed to|FAILED|error:" "$f" | head -n 6 | while IFS= read -r line; do
+              line="${line//%/%25}"
+              echo "::error title=Unity ($f)::${line:0:500}"
+            done
+            echo "-- last lines of $f"
+            sudo tail -n 15 "$f"
+          done
+      - name: Keep the Unity logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-build-logs
+          path: unity-build-*.log
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Check that the APK exists
         run: |
           apk="${PROJECT_PATH}/Build/Quest/iot-lab-quest3.apk"
