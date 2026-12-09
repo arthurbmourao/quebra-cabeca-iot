@@ -95,7 +95,12 @@ jobs:
           restore-keys: |
             Library-Quest3-
 
+      # The Unity container is sometimes killed by the runner (exit code 137) in the first minutes, with no error of the project. The same
+      # commit then passes on the next try, so the build is tried up to three times. The Library folder stays on the runner between the
+      # tries, so a new try does not start from zero. The job fails, with the last log, only if the three tries fail.
       - name: Build the APK
+        id: build1
+        continue-on-error: true
         uses: game-ci/unity-builder@v5.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -112,14 +117,53 @@ jobs:
           androidExportType: androidPackage
           versioning: None
           allowDirtyBuild: true
-
       # Exit code 137 means the process was killed. If the kernel did it because of memory, the line is in its log.
       - name: Why did the build stop?
-        if: failure()
+        if: steps.build1.outcome == 'failure'
         run: |
           free -h || true
           df -h / /mnt || true
           sudo dmesg 2>/dev/null | grep -i -E "out of memory|oom-kill|killed process" | tail -n 20 || true
+      - name: Build the APK (second try)
+        id: build2
+        if: steps.build1.outcome == 'failure'
+        continue-on-error: true
+        uses: game-ci/unity-builder@v5.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: Android
+          # The editor 6000.6.8f1 only has images of version 4 (the default of the action is 3).
+          containerRegistryImageVersion: "4"
+          # IoTLab.Editor.QuestSetup.Build sets up Android, OpenXR and the Meta Quest feature, then builds the APK into
+          # "quebra cabeca iot/Build/Quest/iot-lab-quest3.apk".
+          buildMethod: IoTLab.Editor.QuestSetup.Build
+          androidExportType: androidPackage
+          versioning: None
+          allowDirtyBuild: true
+      - name: Build the APK (third try)
+        id: build3
+        if: steps.build1.outcome == 'failure' && steps.build2.outcome == 'failure'
+        continue-on-error: true
+        uses: game-ci/unity-builder@v5.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: Android
+          # The editor 6000.6.8f1 only has images of version 4 (the default of the action is 3).
+          containerRegistryImageVersion: "4"
+          # IoTLab.Editor.QuestSetup.Build sets up Android, OpenXR and the Meta Quest feature, then builds the APK into
+          # "quebra cabeca iot/Build/Quest/iot-lab-quest3.apk".
+          buildMethod: IoTLab.Editor.QuestSetup.Build
+          androidExportType: androidPackage
+          versioning: None
+          allowDirtyBuild: true
       - name: Check that the APK exists
         run: |
           apk="${PROJECT_PATH}/Build/Quest/iot-lab-quest3.apk"
